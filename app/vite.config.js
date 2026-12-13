@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
+import path from 'node:path'
 
 // `vite build --mode demo` builds the public demo: the same app, with api.js
 // and auth.js swapped for src/demo/ versions that run on sample data in the
@@ -34,7 +35,12 @@ const precacheList = {
   },
 }
 
+// A deployment's private settings can live outside the checkout:
+// $LIFEDECK_CONFIG_DIR/app/.env (tools/deploy); otherwise app/.env as usual.
+const envDir = process.env.LIFEDECK_CONFIG_DIR ? path.join(path.resolve(process.env.LIFEDECK_CONFIG_DIR), 'app') : undefined
+
 export default defineConfig(({ mode }) => ({
+  envDir,
   plugins: mode === 'demo' ? [demoSwap, react()] : [react(), precacheList],
   define: {
     global: 'globalThis',

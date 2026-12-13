@@ -1,0 +1,58 @@
+# Every push and pull request: the whole synthetic suite, the app and demo
+# builds, a CDK synth from the example configuration, and an independent
+# secret scan. No AWS credentials, no production configuration, no secrets:
+# this workflow has none to use.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_CONFIG_FILE: /dev/null
+      AWS_SHARED_CREDENTIALS_FILE: /dev/null
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          (cd app && npm ci --no-audit --no-fund)
+          (cd cdk && npm ci --no-audit --no-fund)
+          (cd cdk/lambda && npm ci --no-audit --no-fund --omit=dev)
+      - name: Tests (synthetic data only)
+        run: |
+          set -e
+          for t in cdk/lambda/test_*.js app/src/lib/test_*.js tools/graph-recovery/test_*.js tools/deploy/test_*.js; do
+            echo "::group::$t"; node --test "$t"; echo "::endgroup::"
+          done
+          for t in tools/*/test_*.py; do python3 -m unittest "$t"; done
+      - name: App build
+        run: cd app && cp .env.example .env && npx vite build
+      - name: Demo build (must not carry a deployment's API or sign-in ids)
+        run: |
+          cd app && npx vite build --mode demo
+          ! grep -rqE "execute-api|cognito-idp|xxxxxxxxxx" dist-demo
+      - name: CDK synth (example configuration)
+        run: |
+          cd cdk && cp config.example.json config.json
+          CDK_DEFAULT_ACCOUNT=111122223333 CDK_DEFAULT_REGION=us-east-1 TS_NODE_TRANSPILE_ONLY=1 npx cdk synth TripdeckStack --quiet
+      - name: Secret scan (secretlint)
+        run: |
+          npx --yes -p secretlint@14.1.0 -p @secretlint/secretlint-rule-preset-recommend@13.1.0 secretlint \
+            --secretlintrc tools/public-release/secretlintrc.json "**/*" "!**/node_modules/**" "!**/package-lock.json" "!**/dist/**" "!**/dist-demo/**" "!**/cdk.out/**"

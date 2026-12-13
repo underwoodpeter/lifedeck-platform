@@ -89,6 +89,12 @@ export interface HeatZone {
   rideAlong?: { lowF: number; highF: number; afterMin?: number };   // heat while another zone does (ridealong.js)
 }
 
+// The Lambdas' one code package: the handlers and their installed runtime
+// dependencies, never tests, test doubles or a Mac's file litter, so a
+// clean checkout of a release always packages the same bytes.
+export const LAMBDA_EXCLUDE = ["test_*.js", "fakedynamo.js", ".DS_Store", "**/.DS_Store", "* [0-9]", "**/* [0-9]", "* [0-9].*", "**/* [0-9].*", "*.pyc", "__pycache__"];
+const lambdaCode = () => lambda.Code.fromAsset(path.join(__dirname, "../lambda"), { exclude: LAMBDA_EXCLUDE });
+
 export class TripdeckStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: TripdeckStackProps = {}) {
     super(scope, id, props);
@@ -229,7 +235,7 @@ export class TripdeckStack extends cdk.Stack {
       functionName: `${prefix}-api`,
       runtime:      lambda.Runtime.NODEJS_24_X,
       handler:      "index.handler",
-      code:         lambda.Code.fromAsset(path.join(__dirname, "../lambda")),
+      code:         lambdaCode(),
       timeout:      cdk.Duration.seconds(60),
       memorySize:   256,
       environment: {
@@ -692,7 +698,7 @@ export class TripdeckStack extends cdk.Stack {
         functionName: `${prefix}-heat`,
         runtime:      lambda.Runtime.NODEJS_24_X,
         handler:      "heat.handler",
-        code:         lambda.Code.fromAsset(path.join(__dirname, "../lambda")),
+        code:         lambdaCode(),
         timeout:      cdk.Duration.seconds(15),
         memorySize:   256,   // the YoLink poll and ride-along reach ~120 MB
         environment: {
@@ -843,7 +849,7 @@ export class TripdeckStack extends cdk.Stack {
     const ingestLambda = new lambda.Function(this, "TripdeckIngestLambda", {
       runtime:      lambda.Runtime.NODEJS_24_X,
       handler:      "ingest.handler",
-      code:         lambda.Code.fromAsset(path.join(__dirname, "../lambda")),
+      code:         lambdaCode(),
       timeout:      cdk.Duration.seconds(15),
       memorySize:   128,
       environment: {
@@ -906,7 +912,7 @@ export class TripdeckStack extends cdk.Stack {
     const pendingLambda = new lambda.Function(this, "TripdeckPendingLambda", {
       runtime:      lambda.Runtime.NODEJS_24_X,
       handler:      "pending.handler",
-      code:         lambda.Code.fromAsset(path.join(__dirname, "../lambda")),
+      code:         lambdaCode(),
       // API calls are still cut at API Gateway's 29s; the longer limit is for
       // the inbox auto run (several approvals, each a Bedrock call).
       timeout:      cdk.Duration.seconds(300),
@@ -1150,7 +1156,7 @@ export class TripdeckStack extends cdk.Stack {
     const backupLambda = new lambda.Function(this, "TripdeckBackupLambda", {
       runtime:    lambda.Runtime.NODEJS_24_X,
       handler:    "backup.handler",
-      code:       lambda.Code.fromAsset(path.join(__dirname, "../lambda")),
+      code:       lambdaCode(),
       timeout:    cdk.Duration.seconds(300),
       memorySize: 512,
       environment: {

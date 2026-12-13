@@ -44,6 +44,10 @@ Browser → CloudFront → S3 (site)
 - The JWT is checked at API Gateway, and the user id always comes from its claims.
 - An optional email pipeline (a separate project) can POST extracted bookings and bills to `/ingest`; they wait in the app's Inbox for approval.
 
+## Releases
+
+Each release is an annotated tag (`vX.Y.Z`) with a `release.json` manifest: the storage formats it writes and reads, the oldest release it can roll back to, and whether deploying it needs writes paused. `tools/deploy/lifedeck-deploy.js` deploys a tag with configuration kept outside the checkout (`LIFEDECK_CONFIG_DIR`, optionally SOPS/age-encrypted in a private repository) and records a deployment as verified only after it checks what runs. CI runs every suite, both builds, a synth and a secret scan on synthetic data, with no AWS credentials.
+
 ## Self-hosting
 
 ### Prerequisites
@@ -106,7 +110,7 @@ put it in `cdk/config.json` as `prod.ownerSub`, and `cdk deploy TripdeckStack` a
 - API / infrastructure: `cd cdk && cdk deploy TripdeckStack` (always name the stack)
 - Check a Lambda change before deploying: `node --check cdk/lambda/index.js`
 
-Tests (synthetic data, no AWS): `for t in cdk/lambda/test_*.js app/src/lib/test_*.js tools/graph-recovery/test_*.js; do node --test "$t"; done` and `python3 -m unittest tools/*/test_*.py`. `AGENTS.md` lists what each suite covers. Deploy record-writing code with writes paused (`RUNBOOK.md` → Record integrity).
+Tests (synthetic data, no AWS): `for t in cdk/lambda/test_*.js app/src/lib/test_*.js tools/graph-recovery/test_*.js tools/deploy/test_*.js; do node --test "$t"; done` and `python3 -m unittest tools/*/test_*.py`. `AGENTS.md` lists what each suite covers. Deploy record-writing code with writes paused (`RUNBOOK.md` → Record integrity).
 
 ## Optional: home features
 

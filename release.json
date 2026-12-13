@@ -1,0 +1,28 @@
+{
+  "schema": "lifedeck.release/1",
+  "version": "0.1.1",
+  "about": "What a deployment of this release writes and can read, and what rolling back to it or from it requires. tools/deploy checks it before every deploy and rollback; tools/deploy/test_deploy.js checks it against the code.",
+  "stacks": ["TripdeckStack"],
+  "modules": "lifedeck.module/1.1",
+  "storage": {
+    "records":  { "writes": "records/1", "reads": ["records/1"], "about": "main-table records through records.js: revisions (rev~updatedAt tokens), deletion markers, journaled restore" },
+    "journal":  { "writes": "journal/1", "reads": ["journal/1"], "about": "the decision journal and evidence index (tripdeck-intel)" },
+    "rules":    { "writes": "rules/2",   "reads": ["rules/2"],   "about": "versioned rules and suggestions (rules.js SCHEMA)" },
+    "graph":    { "writes": "graph/1",   "reads": ["graph/1"],   "about": "the knowledge graph: hash-chained versions, sealed content, the erasure ledger" },
+    "recovery": { "writes": "lifedeck-recovery-check/1", "reads": ["lifedeck-recovery-check/1"], "about": "graph key wraps and recovery checks under the registered recovery keys" }
+  },
+  "minimumRollback": "0.1.0",
+  "writePause": { "required": false, "why": "packaging only: the same handler code as 0.1.0, without tests and test doubles in the Lambda package" },
+  "recovery": {
+    "requires": [
+      "the registered recovery keys and their wrap format are unchanged, so every key wrapped before this release still recovers",
+      "server code older than records.js (before 0.1.0) never runs with writes on"
+    ]
+  },
+  "previous": {
+    "0.1.0": {
+      "storage": { "records": ["records/1"], "journal": ["journal/1"], "rules": ["rules/2"], "graph": ["graph/1"], "recovery": ["lifedeck-recovery-check/1"] },
+      "note": "0.1.0 has no manifest of its own; these are the formats its code reads (the same handlers as this release)"
+    }
+  }
+}

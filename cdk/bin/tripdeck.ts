@@ -6,9 +6,12 @@ import { TripdeckStack } from "../lib/tripdeck-stack";
 import { LifeDeckDemoStack } from "../lib/demo-stack";
 
 // Owner details and optional extras live in cdk/config.json (gitignored) --
-// copy config.example.json to start.
-const configPath = path.join(__dirname, "../config.json");
-if (!fs.existsSync(configPath)) throw new Error("cdk/config.json not found -- copy cdk/config.example.json and fill it in");
+// copy config.example.json to start -- or, for a deployment kept outside the
+// checkout, in $LIFEDECK_CONFIG_DIR/cdk/config.json (tools/deploy decrypts a
+// private deployment's configuration there for the length of one run).
+const configDir = process.env.LIFEDECK_CONFIG_DIR;
+const configPath = configDir ? path.join(path.resolve(configDir), "cdk/config.json") : path.join(__dirname, "../config.json");
+if (!fs.existsSync(configPath)) throw new Error(`${configPath} not found -- copy cdk/config.example.json and fill it in`);
 const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
 
 const app = new cdk.App();

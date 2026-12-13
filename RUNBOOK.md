@@ -192,6 +192,17 @@ Exactly one bill must then be eligible; a reference both share settles a tie, an
 
 `{"automationAudit":true}` on the pending Lambda replays today's plans, read-only, for every Inbox item the still-enabled kinds (bill, loyalty, trip_cost) acted on: which would still act by themselves, and which now wait, with the reason.
 
+## Release-based deployment
+
+A deployment repository (private) holds `release.lock` (the requested tag, commit and tree), `deployed.json` and `history.jsonl` (verified deployments), and `config/cdk.config.sops.json` and `config/app.env.sops` (SOPS/age). From it:
+
+1. Edit `release.lock` to the new tag (`git rev-parse vX.Y.Z^{commit}` and `^{tree}` in the public repository).
+2. `node <platform>/tools/deploy/lifedeck-deploy.js plan --deploy .`: the tag is fetched and checked, built from a clean export, tested and synthesized; `.state/plan.json` and `.state/diff.txt` show what would change. A removed or replaced resource refuses the plan; IAM changes need `--allow-iam` and their own authorization. A rollback is refused unless the target reads every storage format the verified release writes and the verified release allows going back that far.
+3. If the manifest says writes must pause, pause them (Record integrity) first: `deploy` refuses otherwise.
+4. `… deploy --deploy .` (stack, then frontend), then `… verify --deploy .`: the stack settled, the Lambda code is the planned package, the pending Lambda reports the requested commit, writes accept work, every frontend file is the built one. Only then is `deployed.json` written; commit it with `release.lock`.
+
+Rolling back is the same with an older tag in `release.lock`. `status` shows requested against verified.
+
 ## Owner-specific finance rules
 
 Rules that only make sense for one owner live in `cdk/config.json` → `finance` (never in code; `cdk/lambda/financerules.js`), passed to the pending and ingest Lambdas as `FINANCE_RULES` on `cdk deploy`. `subscriptionCharges`: a charge its merchant name can't place, by sender domain (`fromDomain`, any day) or merchant (`vendor`, near the 1st), an exact `amount`, the utility account (`provider`) and its line (`segment`); `payment: true` makes a payment notice of exactly that amount from that sender the charge. With none configured, none apply. The example configuration shows the shape.

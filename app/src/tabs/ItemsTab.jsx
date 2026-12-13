@@ -51,10 +51,14 @@ const Bar = ({ label, done, total, color }) => (
 );
 
 // One open question, reviewable on its own: what it's about, why it's asked,
-// your answer (journaled; nothing imported, Inventory stays the record).
-function Question({ q, busy, demo, onAnswer, onGroup }) {
+// your answer (journaled; nothing imported, Inventory stays the record). A
+// question about an item can also be settled by connecting it: the item's
+// connections open right here (several at once), the same as its 🔌 button.
+function Question({ q, busy, demo, onAnswer, onGroup, linkCount, renderLinks }) {
   const [draft, setDraft] = useState(null);
+  const [linking, setLinking] = useState(false);
   const a = q.answer;
+  const item = q.about.find(x => linkCount(x.key) !== null);
   return (
     <div style={{ background: T.bgCard, border: `1px solid ${a?.status === "answered" ? T.green + "55" : T.border}`, borderRadius: 10, padding: "9px 11px", marginBottom: 8 }}>
       <div style={{ ...mono, color: T.text, fontWeight: 500 }}>{q.about.map(x => x.label).join(" · ") || q.kind}</div>
@@ -63,10 +67,13 @@ function Question({ q, busy, demo, onAnswer, onGroup }) {
         <button style={{ ...btn, color: T.accent }} onClick={() => onGroup(q.group)}>{q.groupTitle} ›</button>
         {a && <span style={{ ...mono, fontSize: 10, color: a.status === "answered" ? T.green : T.textLight }}>{a.status === "answered" ? `✓ ${a.note}` : "later"}</span>}
         <span style={{ flex: 1 }} />
+        {item && <button style={{ ...btn, background: linking ? T.accent : T.bgCard, color: linking ? "#fff" : T.text }} onClick={() => setLinking(v => !v)}
+          aria-label={`Connections of ${item.label}`}>🔌 Connect…{linkCount(item.key) ? ` ${linkCount(item.key)}` : ""}</button>}
         {(!a || a.status !== "answered") && draft === null && <button style={btn} disabled={busy || demo} onClick={() => setDraft("")}>Answer</button>}
         {!a && <button style={btn} disabled={busy || demo} onClick={() => onAnswer(q, "later")}>Later</button>}
         {a && <button style={btn} disabled={busy || demo} onClick={() => onAnswer(q, "open")}>Reopen</button>}
       </div>
+      {linking && item && renderLinks(item.key)}
       {draft !== null && <div style={{ marginTop: 6 }}>
         <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={2} placeholder="What you decided (to change the plan itself, edit the record in Inventory)"
           style={{ width: "100%", boxSizing: "border-box", ...mono, fontSize: 12, border: `1px solid ${T.border}`, borderRadius: 6, padding: 6, background: T.bgCardAlt, color: T.text }} />
@@ -217,7 +224,9 @@ export function ItemsTab() {
             {[["open", `Open (${qOpen.length})`], ["later", `Later (${questions.filter(q => q.answer?.status === "later").length})`], ["answered", `Answered (${questions.filter(q => q.answer?.status === "answered").length})`]].map(([k, l]) =>
               <button key={k} onClick={() => setQShow(k)} style={{ ...btn, background: qShow === k ? T.accent : T.bgCard, color: qShow === k ? "#fff" : T.textMid }}>{l}</button>)}
           </div>
-          {qList.map(q => <Question key={q.id} q={q} busy={!!busy} demo={data.demo} onAnswer={answer} onGroup={goGroup} />)}
+          {qList.map(q => <Question key={q.id} q={q} busy={!!busy} demo={data.demo} onAnswer={answer} onGroup={goGroup}
+            linkCount={k => withPlace.some(e => e.key === k) ? links.filter(l => l.from === k || l.to === k).length : null}
+            renderLinks={k => <Connections item={withPlace.find(e => e.key === k)} items={withPlace} links={links} busy={!!busy} demo={data.demo} onChange={relink} />} />)}
           {!qList.length && <div style={{ ...mono, color: T.textLight }}>None here.</div>}
         </div>
 
