@@ -1,0 +1,131 @@
+{
+  "_comment": "Copy to cdk/config.json (gitignored). Only prod is required; v2 (staging) and systems are optional.",
+  "region": "us-east-1",
+  "prod": {
+    "ownerEmail": "you@example.com",
+    "ownerSub": "",
+    "existingAlertTopicArn": "",
+    "_graphRecoveryPublicKey": "Leave empty until you use the knowledge graph. Then make a key with tools/graph-recovery/make_recovery_key.js (RUNBOOK → Erasure by crypto-shredding) and put its base64 SPKI here.",
+    "graphRecoveryPublicKey": "",
+    "_graphDrillRecoveryPublicKey": "Optional: a separate key for synthetic drill households only.",
+    "graphDrillRecoveryPublicKey": ""
+  },
+  "v2": null,
+  "systems": {
+    "backupWorkstation": null,
+    "wanderbooks": null,
+    "demoAnalytics": null
+  },
+  "_systemsShapes": {
+    "backupWorkstation": {
+      "instanceId": "i-0123456789abcdef0",
+      "heartbeatTable": "my-heartbeat-table"
+    },
+    "wanderbooks": {
+      "athenaDatabase": "site_logs",
+      "athenaWorkgroup": "site-analytics",
+      "logBucket": "site-cloudfront-logs",
+      "metaTable": "",
+      "metaUser": "",
+      "siteHost": "blog.example.com"
+    },
+    "demoAnalytics": {
+      "athenaDatabase": "lifedeck_demo_logs",
+      "athenaWorkgroup": "lifedeck-demo-analytics"
+    }
+  },
+  "heat": null,
+  "_heatShape": {
+    "zones": [
+      {
+        "id": "zone-upstairs",
+        "label": "Upstairs",
+        "boiler": 1,
+        "sensorsOnly": true,
+        "warnF": 50,
+        "urgentF": 45
+      },
+      {
+        "id": "heat-living-room",
+        "boiler": 2,
+        "label": "Living room",
+        "minF": 50,
+        "maxF": 75,
+        "warnF": 50,
+        "urgentF": 45,
+        "backupF": 50
+      },
+      {
+        "id": "heat-crawlspace",
+        "label": "Crawlspace",
+        "title": "Crawlspace & bedroom",
+        "boiler": 3,
+        "minF": 40,
+        "maxF": 60,
+        "warnF": 38,
+        "urgentF": 34,
+        "backupF": 40,
+        "humidityWarn": 75,
+        "rideAlong": {
+          "lowF": 45,
+          "highF": 52,
+          "afterMin": 15
+        }
+      }
+    ],
+    "doors": [
+      {
+        "id": "door-front",
+        "label": "Front door",
+        "pulseMs": 1000,
+        "mac": "AA:BB:CC:DD:EE:FF"
+      }
+    ],
+    "home": {
+      "router": "home-router",
+      "ups": "home-ups",
+      "computers": [
+        "mac-mini",
+        "laptop"
+      ],
+      "alwaysOn": "mac-mini",
+      "aps": "home-aps"
+    },
+    "yolink": [
+      {
+        "id": "<YoLink deviceId>",
+        "label": "Crawlspace air",
+        "kind": "room",
+        "zone": "heat-crawlspace",
+        "warnF": 38,
+        "urgentF": 34
+      },
+      {
+        "id": "<YoLink deviceId>",
+        "label": "Crawlspace baseboard",
+        "kind": "baseboard",
+        "zone": "heat-crawlspace"
+      },
+      {
+        "id": "<YoLink deviceId>",
+        "label": "Bedroom",
+        "kind": "room",
+        "zone": "heat-crawlspace",
+        "warnF": 50,
+        "urgentF": 45
+      }
+    ]
+  },
+  "items": {
+    "merged": [
+      {
+        "from": "n_old-note-id",
+        "to": "n_kept-note-id"
+      }
+    ]
+  },
+  "finance": {
+    "_subscriptionCharges": "Your own rules for charges a merchant name alone can't place (lambda/financerules.js): { fromDomain: sender domain | vendor: merchant name, amount, provider: your utility account, segment: its line, payment: true if a payment notice of that amount from that sender is the charge }. Example: { \"fromDomain\": \"billing.example.com\", \"amount\": 9.99, \"provider\": \"Subscriptions\", \"segment\": \"Example Service\", \"payment\": true }",
+    "subscriptionCharges": []
+  }
+}

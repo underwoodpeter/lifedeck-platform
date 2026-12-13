@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jvpHR8a6JKRROgzwik5kJLldJ+09uIpj1OZfwPjsa9I='; style-src 'sha256-2AvpfcDoRDNphAavFAJOawjy47XDbfeJPdMfg0J34Wk='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>LifeDeck Recovery Key</title>
+<style>
+:root { --bg: #f6f4ef; --card: #fff; --text: #1d2433; --mid: #4b5568; --light: #8a93a6; --border: #e2ded4; --accent: #2b5fd9; --good: #2f7a4b; --bad: #b3372e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14161b; --card: #1d2027; --text: #e8eaf0; --mid: #b4bac8; --light: #7c8496; --border: #2e323c; --accent: #7aa2ff; --good: #6cc28d; --bad: #ff7b70; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0 0 10px; color: var(--mid); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin: 14px 0; }
+label { display: block; font-size: 13px; color: var(--mid); margin: 8px 0 4px; }
+input, textarea { width: 100%; font: 14px ui-monospace, Menlo, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+textarea { height: 88px; }
+button { font: 600 14px -apple-system, sans-serif; border: 0; border-radius: 9px; padding: 10px 14px; margin: 10px 8px 0 0; background: var(--accent); color: #fff; cursor: pointer; }
+button.quiet { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+button:disabled { opacity: .5; cursor: default; }
+.mono { font: 13px ui-monospace, Menlo, monospace; word-break: break-all; }
+.ok { color: var(--good); }
+.err { color: var(--bad); }
+.small { font-size: 12px; color: var(--light); }
+.steps { margin: 0 0 10px; padding-left: 20px; color: var(--mid); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>🔑 LifeDeck recovery key</h1>
+<p class="small">lifedeck-recovery-tool/1 · works offline · makes no network requests</p>
+<p id="unsupported" class="err" hidden>This browser can't do X25519 cryptography. Use Safari 17 or later, or Chrome, or the command-line tool (lifedeck_verify.py).</p>
+
+<section id="create" class="card" hidden>
+  <h2>1 · Create a key on this device</h2>
+  <p>The key is made here and never leaves this device. Choose a passphrase: Safari can suggest a strong one and save it in Passwords. Then rename that entry “LifeDeck — iPhone Recovery”.</p>
+  <form id="createForm" autocomplete="on">
+    <label for="who">Passwords entry</label>
+    <input id="who" name="username" autocomplete="username" value="LifeDeck — iPhone Recovery" readonly>
+    <label for="pass1">Passphrase (at least 16 characters)</label>
+    <input id="pass1" name="password" type="password" autocomplete="new-password" passwordrules="minlength: 20; required: lower; required: upper; required: digit;" minlength="16" required>
+    <label for="pass2">Passphrase again</label>
+    <input id="pass2" name="password-confirm" type="password" autocomplete="new-password" minlength="16" required>
+    <button id="makeBtn" type="submit">Create key</button>
+  </form>
+  <p id="createMsg" class="small"></p>
+</section>
+
+<section id="save" class="card" hidden>
+  <h2>2 · Save the key file to On My iPhone</h2>
+  <ol class="steps">
+    <li>Tap <b>Save key file</b>, then <b>Save to Files</b>.</li>
+    <li>Choose <b>On My iPhone</b> (not iCloud Drive), a folder such as LifeDeck.</li>
+    <li>Keep the passphrase in Passwords only, never next to the file.</li>
+  </ol>
+  <p class="mono" id="saveName"></p>
+  <button id="saveBtn" type="button">Save key file</button>
+</section>
+
+<section id="confirm" class="card" hidden>
+  <h2>3 · Open the saved file</h2>
+  <p>Pick the file you just saved and enter its passphrase: this proves the saved copy and the passphrase work before LifeDeck uses the key.</p>
+  <form id="confirmForm">
+    <label for="confirmFile">Key file</label>
+    <input id="confirmFile" type="file" accept=".pem,application/x-pem-file,text/plain">
+    <input name="username" autocomplete="username" value="LifeDeck — iPhone Recovery" hidden readonly>
+    <label for="confirmPass">Passphrase</label>
+    <input id="confirmPass" name="password" type="password" autocomplete="current-password">
+    <button type="submit">Open and confirm</button>
+  </form>
+  <p id="confirmMsg" class="small"></p>
+</section>
+
+<section id="publicKey" class="card" hidden>
+  <h2>4 · Register the public key</h2>
+  <p id="sentNote">Back in LifeDeck (Systems → Recovery keys) the public key is filled in for you: press <b>Register</b>, then the possession check.</p>
+  <p class="mono" id="pubOut"></p>
+  <p class="small">Key id <span class="mono" id="rkidOut"></span></p>
+  <button id="copyPub" class="quiet" type="button">Copy public key</button>
+</section>
+
+<section id="backup" class="card" hidden>
+  <h2>Make a backup copy</h2>
+  <p>The same key, encrypted under its own passphrase, for a temporary copy kept elsewhere (for example emailed to yourself). Save the new passphrase in Passwords as its own entry; never send it with the file.</p>
+  <form id="backupForm">
+    <label for="backupFile">Key file</label>
+    <input id="backupFile" type="file" accept=".pem,application/x-pem-file,text/plain">
+    <input name="username" autocomplete="username" value="LifeDeck — iPhone Recovery" hidden readonly>
+    <label for="backupOld">The key's passphrase</label>
+    <input id="backupOld" name="password" type="password" autocomplete="current-password">
+    <button type="submit">Open the key</button>
+  </form>
+  <form id="backupNewForm" hidden>
+    <label for="backupWho">Passwords entry for the backup</label>
+    <input id="backupWho" name="username" autocomplete="username" value="LifeDeck — Temporary Backup" readonly>
+    <label for="backupPass1">Backup passphrase (at least 16 characters, different from the key's)</label>
+    <input id="backupPass1" name="password" type="password" autocomplete="new-password" passwordrules="minlength: 20; required: lower; required: upper; required: digit;" minlength="16">
+    <label for="backupPass2">Backup passphrase again</label>
+    <input id="backupPass2" name="password-confirm" type="password" autocomplete="new-password" minlength="16">
+    <button type="submit">Make the backup copy</button>
+  </form>
+  <p id="backupMsg" class="small"></p>
+  <button id="backupSave" type="button" hidden>Share or save the backup copy</button>
+</section>
+
+<section id="macbackup" class="card" hidden>
+  <h2>Mac key backup (made on the Mac, sent from here)</h2>
+  <p>Choose the backup's passphrase here; Safari can suggest one and save it in Passwords. It goes to the Mac only sealed to a one-time key there. The copy comes back sealed to a key that exists only in this tab, so <b>keep this tab open</b> until you've sent it.</p>
+  <form id="macForm">
+    <input name="username" autocomplete="username" value="LifeDeck — Temporary Backup (Mac key)" readonly>
+    <label for="macPass1">Backup passphrase (at least 16 characters)</label>
+    <input id="macPass1" name="password" type="password" autocomplete="new-password" passwordrules="minlength: 20; required: lower; required: upper; required: digit;" minlength="16">
+    <label for="macPass2">Backup passphrase again</label>
+    <input id="macPass2" name="password-confirm" type="password" autocomplete="new-password" minlength="16">
+    <button type="submit">Make the request</button>
+  </form>
+  <div id="macRequestBox" hidden>
+    <p>Send this request to the Mac session that gave you the link. It can only be opened by the Mac's one-time key.</p>
+    <p class="mono" id="macRequest"></p>
+    <button id="macCopy" class="quiet" type="button">Copy request</button>
+    <label for="macReply">Then download the copy from the link you get back, and pick it here</label>
+    <input id="macReply" type="file">
+    <button id="macOpen" type="button">Open the copy</button>
+  </div>
+  <p id="macMsg" class="small"></p>
+  <button id="macSave" type="button" hidden>Share or save the backup copy</button>
+</section>
+
+<section id="check" class="card" hidden>
+  <h2>Answer a LifeDeck check</h2>
+  <p>A check is a secret LifeDeck wrapped to your key exactly as it wraps its data keys. Opening it proves the key and passphrase work.</p>
+  <form id="checkForm">
+    <label for="checkJson">The check (from LifeDeck: Copy check)</label>
+    <textarea id="checkJson" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <label for="checkFile">Key file</label>
+    <input id="checkFile" type="file" accept=".pem,application/x-pem-file,text/plain">
+    <input name="username" autocomplete="username" value="LifeDeck — iPhone Recovery" hidden readonly>
+    <label for="checkPass">Passphrase</label>
+    <input id="checkPass" name="password" type="password" autocomplete="current-password">
+    <button type="submit">Open the check</button>
+  </form>
+  <p id="checkMsg" class="small"></p>
+  <div id="answerBox" hidden>
+    <p>Answer <span class="mono" id="answerOut"></span></p>
+    <p class="small" id="answerNote">Paste it into LifeDeck and press Submit.</p>
+    <button id="copyAnswer" class="quiet" type="button">Copy answer</button>
+  </div>
+</section>
+
+<p class="small">Only public keys and check answers ever leave this page, and only by you copying them (or, opened from LifeDeck, handed back to the LifeDeck tab that opened it). The key file and passphrase stay on this device. RUNBOOK.md → Recovery keys says how to check this file against the published copy.</p>
+</main>
+<script>
+"use strict";
+// LifeDeck recovery-key tool: X25519 keys in the format LifeDeck's
+// keyring.js wraps data keys to, saved as a passphrase-encrypted PKCS#8 PEM
+// (PBES2: PBKDF2-HMAC-SHA256, AES-256-CBC) that OpenSSL and the command-line
+// recovery tools read unchanged. Only the browser's own WebCrypto is used;
+// nothing is stored, logged or sent over the network (the page's CSP forbids it).
+(function () {
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  const enc = new TextEncoder();
+  const ITERATIONS = 600000;
+  const fromHex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+  const toHex = u => Array.from(u, b => b.toString(16).padStart(2, "0")).join("");
+  const b64 = u => { let s = ""; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(String(s).replace(/\s+/g, "")), c => c.charCodeAt(0));
+  const concat = parts => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; } return out; };
+  const wipe = (...us) => { for (const u of us) if (u && u.fill) u.fill(0); };
+  const sha256 = async u => new Uint8Array(await subtle.digest("SHA-256", u));
+
+  // ── DER, just what PKCS#8 and SPKI need ─────────────────────────────────
+  const OID = { pbes2: "2a864886f70d01050d", pbkdf2: "2a864886f70d01050c", hmacSHA256: "2a864886f70d0209", hmacSHA1: "2a864886f70d0207",
+    aes256cbc: "60864801650304012a", aes128cbc: "608648016503040102" };
+  const len = n => { if (n < 128) return [n]; const b = []; while (n) { b.unshift(n & 255); n >>= 8; } return [0x80 | b.length, ...b]; };
+  const tlv = (tag, ...parts) => { const body = concat(parts); return concat([new Uint8Array([tag, ...len(body.length)]), body]); };
+  const seq = (...p) => tlv(0x30, ...p), oct = b => tlv(0x04, b), oid = h => tlv(0x06, fromHex(h));
+  const int = n => { const b = []; do { b.unshift(n & 255); n = Math.floor(n / 256); } while (n); if (b[0] & 0x80) b.unshift(0); return tlv(0x02, new Uint8Array(b)); };
+  const NULL = new Uint8Array([5, 0]);
+  function read(u, at = 0) {
+    const tag = u[at]; let n = u[at + 1], off = at + 2;
+    if (n & 0x80) { const k = n & 0x7f; n = 0; for (let i = 0; i < k; i++) n = n * 256 + u[off + i]; off += k; }
+    if (off + n > u.length) throw new Error("the key file is damaged");
+    return { tag, body: u.subarray(off, off + n), end: off + n };
+  }
+  function kids(u) { const out = []; let at = 0; while (at < u.length) { const t = read(u, at); out.push(t); at = t.end; } return out; }
+  const isOid = (t, h) => t.tag === 0x06 && toHex(t.body) === h;
+  const intOf = t => Array.from(t.body).reduce((n, b) => n * 256 + b, 0);
+  const SPKI_X25519 = fromHex("302a300506032b656e032100");
+
+  // ── PEM ────────────────────────────────────────────────────────────────
+  const pem = (label, der) => `-----BEGIN ${label}-----\n${b64(der).match(/.{1,64}/g).join("\n")}\n-----END ${label}-----\n`;
+  function unpem(text) {
+    const m = String(text).match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
+    if (!m) throw new Error("that isn't a PEM key file");
+    return { label: m[1], der: unb64(m[2]) };
+  }
+
+  async function pbkdf2(passphrase, salt, iterations, hash, bits) {
+    const base = await subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveBits"]);
+    return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", salt, iterations, hash }, base, bits));
+  }
+  async function encryptPkcs8(pkcs8, passphrase) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(16));
+    const k = await pbkdf2(passphrase, salt, ITERATIONS, "SHA-256", 256);
+    const key = await subtle.importKey("raw", k, "AES-CBC", false, ["encrypt"]); wipe(k);
+    const data = new Uint8Array(await subtle.encrypt({ name: "AES-CBC", iv }, key, pkcs8));
+    return seq(seq(oid(OID.pbes2), seq(seq(oid(OID.pbkdf2), seq(oct(salt), int(ITERATIONS), seq(oid(OID.hmacSHA256), NULL))), seq(oid(OID.aes256cbc), oct(iv)))), oct(data));
+  }
+  async function decryptPkcs8(der, passphrase) {
+    const [alg, data] = kids(read(der).body);
+    const [algOid, params] = kids(alg.body);
+    if (!isOid(algOid, OID.pbes2)) throw new Error("the key file is encrypted in a way this tool doesn't read: use openssl");
+    const [kdf, scheme] = kids(params.body);
+    const [kdfOid, kdfParams] = kids(kdf.body);
+    if (!isOid(kdfOid, OID.pbkdf2)) throw new Error("the key file uses an unknown key derivation: use openssl");
+    const kp = kids(kdfParams.body);
+    const salt = kp[0].body, iterations = intOf(kp[1]);
+    const prf = kp.find(t => t.tag === 0x30);
+    const prfOid = prf && kids(prf.body)[0];
+    const hash = !prf || isOid(prfOid, OID.hmacSHA1) ? "SHA-1" : isOid(prfOid, OID.hmacSHA256) ? "SHA-256" : null;
+    if (!hash) throw new Error("the key file uses an unknown PBKDF2 hash: use openssl");
+    const [cipherOid, ivT] = kids(scheme.body);
+    const bits = isOid(cipherOid, OID.aes256cbc) ? 256 : isOid(cipherOid, OID.aes128cbc) ? 128 : 0;
+    if (!bits) throw new Error("the key file uses an unknown cipher: use openssl");
+    const k = await pbkdf2(passphrase, salt, iterations, hash, bits);
+    const key = await subtle.importKey("raw", k, "AES-CBC", false, ["decrypt"]); wipe(k);
+    try { return new Uint8Array(await subtle.decrypt({ name: "AES-CBC", iv: ivT.body }, key, data.body)); }
+    catch { throw new Error("wrong passphrase, or not this key's file"); }
+  }
+
+  // The key's id as LifeDeck computes it (keyring.js recoveryKeyId).
+  const keyIdOf = async spkiB64 => toHex(await sha256(enc.encode(spkiB64))).slice(0, 16);
+
+  async function createKey(passphrase) {
+    const pair = await subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
+    const pkcs8 = new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey));
+    const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
+    const file = pem("ENCRYPTED PRIVATE KEY", await encryptPkcs8(pkcs8, passphrase));
+    wipe(pkcs8);
+    const publicKey = b64(spki);
+    return { file, publicKey, rkid: await keyIdOf(publicKey) };
+  }
+
+  // Opens a key file: { privateKey (non-extractable), publicKey, rkid }.
+  async function openKey(text, passphrase) {
+    const { label, der } = unpem(text);
+    let pkcs8;
+    if (label === "ENCRYPTED PRIVATE KEY") { if (!passphrase) throw new Error("enter the key's passphrase"); pkcs8 = await decryptPkcs8(der, passphrase); }
+    else if (label === "PRIVATE KEY") pkcs8 = der;
+    else throw new Error("that's a " + label.toLowerCase() + ", not the private key file");
+    try {
+      const probe = await subtle.importKey("pkcs8", pkcs8, { name: "X25519" }, true, ["deriveBits"]);
+      const jwk = await subtle.exportKey("jwk", probe);
+      const x = Uint8Array.from(atob(jwk.x.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+      jwk.d = ""; // the private part, dropped
+      const publicKey = b64(concat([SPKI_X25519, x]));
+      const privateKey = await subtle.importKey("pkcs8", pkcs8, { name: "X25519" }, false, ["deriveBits"]);
+      return { privateKey, publicKey, rkid: await keyIdOf(publicKey) };
+    } catch (e) { if (/passphrase/.test(e.message)) throw e; throw new Error("that file isn't an X25519 recovery key"); }
+    finally { wipe(pkcs8); }
+  }
+
+  // LifeDeck's wrap (keyring.js recoveryWrap): X25519 with a fresh key, HKDF-SHA256
+  // ("lifedeck-recovery|" + aad), AES-256-GCM with aad.
+  async function aesFor(privateKey, peerB64, aad) {
+    const peer = await subtle.importKey("spki", unb64(peerB64), { name: "X25519" }, false, []);
+    const shared = new Uint8Array(await subtle.deriveBits({ name: "X25519", public: peer }, privateKey, 256));
+    const ikm = await subtle.importKey("raw", shared, "HKDF", false, ["deriveBits"]); wipe(shared);
+    const k = new Uint8Array(await subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: concat([enc.encode("lifedeck-recovery|"), enc.encode(aad)]) }, ikm, 256));
+    const key = await subtle.importKey("raw", k, "AES-GCM", false, ["encrypt", "decrypt"]); wipe(k);
+    return key;
+  }
+  async function wrapTo(publicKeyB64, bytes, aad) {
+    const eph = await subtle.generateKey({ name: "X25519" }, false, ["deriveBits"]);
+    const key = await aesFor(eph.privateKey, publicKeyB64, aad), iv = crypto.getRandomValues(new Uint8Array(12));
+    const out = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(aad), tagLength: 128 }, key, bytes));
+    return { epk: b64(new Uint8Array(await subtle.exportKey("spki", eph.publicKey))), iv: b64(iv), ct: b64(out.subarray(0, out.length - 16)), tag: b64(out.subarray(out.length - 16)) };
+  }
+  async function unwrapWith(privateKey, w, aad) {
+    const key = await aesFor(privateKey, w.epk, aad);
+    return new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv), additionalData: enc.encode(aad), tagLength: 128 }, key, concat([unb64(w.ct), unb64(w.tag)])));
+  }
+
+  // The Mac key's backup (tools/graph-recovery/mac_backup.js): the passphrase
+  // sealed to the Mac's one-time key, the copy sealed back to this tab's key.
+  async function macBackupRequest(sessionPublicKey, passphrase) {
+    const session = await keyIdOf(sessionPublicKey);
+    const tab = await subtle.generateKey({ name: "X25519" }, false, ["deriveBits"]);
+    const reply = b64(new Uint8Array(await subtle.exportKey("spki", tab.publicKey)));
+    const seal = await wrapTo(sessionPublicKey, enc.encode(passphrase), `mac-backup:${session}:request`);
+    return { session, tabKey: tab.privateKey, text: btoa(JSON.stringify({ format: "lifedeck-mac-backup-request/1", session, seal, reply })) };
+  }
+  async function macBackupOpen(replyText, tabKey, session) {
+    let r; try { r = JSON.parse(replyText); } catch { throw new Error("that isn't the Mac's backup file"); }
+    if (r.format !== "lifedeck-mac-backup-reply/1" || r.session !== session) throw new Error("that file is from another session");
+    let pem; try { pem = new TextDecoder().decode(await unwrapWith(tabKey, r.wrap, `mac-backup:${session}:reply`)); }
+    catch { throw new Error("the copy doesn't open with this tab's key (was the tab reloaded? start again)"); }
+    return { pem, keyId: r.keyId };
+  }
+
+  // A check (lifedeck-recovery-check/1) opened with the key: the answer
+  // LifeDeck expects (keyring.js checkFingerprint).
+  async function answerCheck(check, key) {
+    if (!check || check.format !== "lifedeck-recovery-check/1") throw new Error("that isn't a LifeDeck recovery check");
+    if (check.rkid !== key.rkid) throw new Error(`this check is for key ${check.rkid}; the file is key ${key.rkid}`);
+    let secret;
+    try { secret = await unwrapWith(key.privateKey, check.wrap, check.unit); }
+    catch { throw new Error("the check doesn't open with this key"); }
+    const fp = toHex(await sha256(concat([enc.encode("lifedeck-recovery-check|"), secret]))).slice(0, 16);
+    wipe(secret);
+    return fp;
+  }
+
+  // The same key under another passphrase (a backup copy); reopened before
+  // it's returned, so a copy that doesn't open is never offered.
+  async function reencryptKey(text, oldPassphrase, newPassphrase) {
+    if (!newPassphrase || newPassphrase === oldPassphrase) throw new Error("the backup needs its own passphrase");
+    const { label, der } = unpem(text);
+    const pkcs8 = label === "ENCRYPTED PRIVATE KEY" ? await decryptPkcs8(der, oldPassphrase) : label === "PRIVATE KEY" ? der : null;
+    if (!pkcs8) throw new Error("that isn't the private key file");
+    let file;
+    try { file = pem("ENCRYPTED PRIVATE KEY", await encryptPkcs8(pkcs8, newPassphrase)); } finally { wipe(pkcs8); }
+    const was = await openKey(text, oldPassphrase), now = await openKey(file, newPassphrase);
+    if (was.rkid !== now.rkid) throw new Error("the backup copy didn't come out as the same key");
+    return { file, rkid: now.rkid };
+  }
+
+  const api = { createKey, openKey, answerCheck, reencryptKey, macBackupRequest, macBackupOpen, keyIdOf, ITERATIONS };
+  if (typeof document === "undefined") { globalThis.LifeDeckRecovery = api; return; }
+
+  // ── Page ───────────────────────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const say = (id, text, bad) => { $(id).textContent = text; $(id).className = bad ? "small err" : "small"; };
+  // Opened from LifeDeck: results go back to that tab (same origin only).
+  const opener = location.origin !== "null" && window.opener && !window.opener.closed ? window.opener : null;
+  const tell = msg => { if (opener) opener.postMessage({ type: "lifedeck-recovery", ...msg }, location.origin); };
+  const readFile = f => new Promise((res, rej) => { if (!f) return rej(new Error("pick the key file")); const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error("couldn't read that file")); r.readAsText(f); });
+  const copy = t => navigator.clipboard && navigator.clipboard.writeText(t);
+
+  async function supported() {
+    if (!subtle) return false;
+    try { await subtle.generateKey({ name: "X25519" }, false, ["deriveBits"]); return true; } catch { return false; }
+  }
+
+  let made = null; // { file, publicKey, rkid } until the saved copy is confirmed
+  function showCreate() {
+    $("create").hidden = false;
+    $("createForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const p1 = $("pass1").value, p2 = $("pass2").value;
+      if (p1.length < 16) return say("createMsg", "Use at least 16 characters (Safari's suggested passphrase is fine).", true);
+      if (p1 !== p2) return say("createMsg", "The two passphrases differ.", true);
+      $("makeBtn").disabled = true; say("createMsg", "Creating…");
+      try {
+        made = await createKey(p1);
+        $("pass1").value = $("pass2").value = "";
+        say("createMsg", `Created key ${made.rkid}. Not used anywhere until you confirm the saved file.`);
+        $("saveName").textContent = `lifedeck-recovery-${made.rkid}.pem`;
+        $("save").hidden = false; $("confirm").hidden = false;
+      } catch (err) { say("createMsg", err.message, true); $("makeBtn").disabled = false; }
+    });
+    $("saveBtn").addEventListener("click", async () => {
+      const name = `lifedeck-recovery-${made.rkid}.pem`;
+      const file = new File([made.file], name, { type: "application/x-pem-file" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* cancelled */ } return; }
+      const url = URL.createObjectURL(file), a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $("confirmForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      say("confirmMsg", "Opening…");
+      try {
+        const key = await openKey(await readFile($("confirmFile").files[0]), $("confirmPass").value);
+        $("confirmPass").value = "";
+        if (!made || key.rkid !== made.rkid) throw new Error(`that file is key ${key.rkid}, not the one just made${made ? " (" + made.rkid + ")" : ""}`);
+        made = { publicKey: made.publicKey, rkid: made.rkid }; // the in-memory file is no longer needed
+        say("confirmMsg", "✓ The saved file opens with your passphrase.");
+        $("pubOut").textContent = key.publicKey; $("rkidOut").textContent = key.rkid;
+        $("publicKey").hidden = false; $("sentNote").hidden = !opener;
+        tell({ kind: "publicKey", publicKey: key.publicKey, rkid: key.rkid });
+      } catch (err) { say("confirmMsg", err.message, true); }
+    });
+    $("copyPub").addEventListener("click", () => copy($("pubOut").textContent));
+  }
+
+  function showBackup() {
+    $("backup").hidden = false;
+    let source = null, backup = null;
+    $("backupForm").addEventListener("submit", async e => {
+      e.preventDefault(); say("backupMsg", "Opening…");
+      try {
+        const text = await readFile($("backupFile").files[0]);
+        const key = await openKey(text, $("backupOld").value);
+        source = { text, pass: $("backupOld").value }; $("backupOld").value = "";
+        $("backupWho").value = `LifeDeck — Temporary Backup (${key.rkid})`;
+        say("backupMsg", `✓ Key ${key.rkid} opened. Now choose the backup's own passphrase.`);
+        $("backupNewForm").hidden = false;
+      } catch (err) { say("backupMsg", err.message, true); }
+    });
+    $("backupNewForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const p1 = $("backupPass1").value, p2 = $("backupPass2").value;
+      if (p1.length < 16) return say("backupMsg", "Use at least 16 characters.", true);
+      if (p1 !== p2) return say("backupMsg", "The two passphrases differ.", true);
+      say("backupMsg", "Making the copy…");
+      try {
+        backup = await reencryptKey(source.text, source.pass, p1);
+        source = null; $("backupPass1").value = $("backupPass2").value = "";
+        say("backupMsg", `✓ Backup copy of key ${backup.rkid} made, and it opens with the new passphrase. Share it to Mail and send it to yourself; then check it from LifeDeck (Backup check).`);
+        $("backupSave").hidden = false;
+      } catch (err) { say("backupMsg", err.message, true); }
+    });
+    $("backupSave").addEventListener("click", async () => {
+      const name = `lifedeck-recovery-${backup.rkid}-backup.pem`;
+      const file = new File([backup.file], name, { type: "application/x-pem-file" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* cancelled */ } return; }
+      const url = URL.createObjectURL(file), a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
+  function showMacBackup(sessionPublicKey) {
+    $("macbackup").hidden = false;
+    let req = null, passphrase = null, copy = null;
+    $("macForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const p1 = $("macPass1").value, p2 = $("macPass2").value;
+      if (p1.length < 16) return say("macMsg", "Use at least 16 characters (Safari's suggested passphrase is fine).", true);
+      if (p1 !== p2) return say("macMsg", "The two passphrases differ.", true);
+      try {
+        req = await macBackupRequest(sessionPublicKey, p1);
+        passphrase = p1; $("macPass1").value = $("macPass2").value = "";
+        $("macRequest").textContent = req.text; $("macRequestBox").hidden = false;
+        say("macMsg", `Session ${req.session}. Make sure the passphrase is saved in Passwords, then copy the request.`);
+      } catch (err) { say("macMsg", err.message, true); }
+    });
+    $("macCopy").addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText(req.text));
+    $("macOpen").addEventListener("click", async () => {
+      say("macMsg", "Opening…");
+      try {
+        const got = await macBackupOpen(await readFile($("macReply").files[0]), req.tabKey, req.session);
+        const key = await openKey(got.pem, passphrase);
+        if (key.rkid !== got.keyId) throw new Error(`the copy is key ${key.rkid}, not ${got.keyId}`);
+        copy = { pem: got.pem, rkid: key.rkid }; passphrase = null;
+        say("macMsg", `✓ Backup copy of the Mac key ${key.rkid}, and it opens with your backup passphrase. Share it to Mail and send it to yourself.`);
+        $("macSave").hidden = false;
+      } catch (err) { say("macMsg", err.message, true); }
+    });
+    $("macSave").addEventListener("click", async () => {
+      const name = `lifedeck-recovery-${copy.rkid}-backup.pem`;
+      const file = new File([copy.pem], name, { type: "application/x-pem-file" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* cancelled */ } return; }
+      const url = URL.createObjectURL(file), a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
+  function showCheck(prefill) {
+    $("check").hidden = false;
+    if (prefill) $("checkJson").value = prefill;
+    $("checkForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      $("answerBox").hidden = true; say("checkMsg", "Opening…");
+      try {
+        let check; try { check = JSON.parse($("checkJson").value); } catch { throw new Error("paste the whole check (it starts with {)"); }
+        const key = await openKey(await readFile($("checkFile").files[0]), $("checkPass").value);
+        $("checkPass").value = "";
+        const answer = await answerCheck(check, key);
+        say("checkMsg", `✓ Opened: key ${key.rkid} recovers what LifeDeck wraps to it.`);
+        $("answerOut").textContent = answer; $("answerBox").hidden = false;
+        $("answerNote").textContent = opener ? "It's been filled in back in LifeDeck: press Submit there." : "Paste it into LifeDeck and press Submit.";
+        tell({ kind: "answer", rkid: key.rkid, answer });
+      } catch (err) { say("checkMsg", err.message, true); }
+    });
+    $("copyAnswer").addEventListener("click", () => copy($("answerOut").textContent));
+  }
+
+  // A link opened in a tab that already has this page only changes the hash:
+  // start over so the page shows that link's step.
+  window.addEventListener("hashchange", () => location.reload());
+  (async () => {
+    if (!(await supported())) { $("unsupported").hidden = false; return; }
+    const hash = location.hash.slice(1);
+    if (hash.startsWith("macbackup=")) {
+      let pub = ""; try { pub = decodeURIComponent(hash.slice(10)); } catch { /* bad link */ }
+      history.replaceState(null, "", location.pathname);
+      if (!/^MCowBQYDK2VuAyEA[A-Za-z0-9+/]{43}=$/.test(pub)) { say("macMsg", "That link is damaged: ask for it again.", true); $("macbackup").hidden = false; return; }
+      showMacBackup(pub);
+    } else if (hash.startsWith("check=")) {
+      let prefill = "";
+      try { prefill = decodeURIComponent(hash.slice(6)); } catch { /* paste instead */ }
+      history.replaceState(null, "", location.pathname);
+      showCheck(prefill);
+    } else if (hash === "create") showCreate();
+    else if (hash === "backup") showBackup();
+    else { showCreate(); showBackup(); showCheck(""); }
+  })();
+})();
+</script>
+</body>
+</html>

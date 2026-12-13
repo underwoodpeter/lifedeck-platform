@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>__LABEL__</string>
+
+	<!-- The MQTT relay for the ESP8266 heat devices (install.sh). install.sh
+	     fills in the job label, owner, relay folder and mosquitto path. -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>__MOSQ__/sbin/mosquitto</string>
+		<string>-c</string>
+		<string>__DIR__/mosquitto.conf</string>
+	</array>
+
+	<!-- As you, not root: it only needs its own files and the network. -->
+	<key>UserName</key>
+	<string>__OWNER__</string>
+	<key>WorkingDirectory</key>
+	<string>__DIR__</string>
+
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+
+	<!-- A live control path, like the heartbeat: not starved under load. -->
+	<key>ProcessType</key>
+	<string>Standard</string>
+	<key>LowPriorityIO</key>
+	<false/>
+
+	<key>StandardOutPath</key>
+	<string>/Users/__OWNER__/Library/Logs/heat-bridge/mosquitto.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/__OWNER__/Library/Logs/heat-bridge/mosquitto.log</string>
+</dict>
+</plist>

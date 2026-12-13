@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+import * as cdk from "aws-cdk-lib";
+import * as fs from "fs";
+import * as path from "path";
+import { TripdeckStack } from "../lib/tripdeck-stack";
+import { LifeDeckDemoStack } from "../lib/demo-stack";
+
+// Owner details and optional extras live in cdk/config.json (gitignored) --
+// copy config.example.json to start.
+const configPath = path.join(__dirname, "../config.json");
+if (!fs.existsSync(configPath)) throw new Error("cdk/config.json not found -- copy cdk/config.example.json and fill it in");
+const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+
+const app = new cdk.App();
+const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: config.region || "us-east-1" };
+
+// ── Production stack ─────────────────────────────────────────────────────────
+new TripdeckStack(app, "TripdeckStack", { env, suffix: "prod", ...config.prod, systems: config.systems, heat: config.heat, items: config.items, finance: config.finance });
+
+// ── V2 staging stack (optional) ──────────────────────────────────────────────
+if (config.v2) new TripdeckStack(app, "TripdeckStackV2", { env, suffix: "v2", ...config.v2 });
+
+// ── Public demo (static, sample data only) ───────────────────────────────────
+new LifeDeckDemoStack(app, "LifeDeckDemoStack", { env });

@@ -1,0 +1,10 @@
+# Kitchen mini-split (zone 3). Everything else: minisplit-common.yaml.
+substitutions:
+  device: heat-kitchen       # = the IoT thing name the Mini's relay connects as
+  label: Kitchen
+
+packages:
+  common: !include minisplit-common.yaml
+
+mqtt:
+  password: !secret heat_kitchen_bridge_password

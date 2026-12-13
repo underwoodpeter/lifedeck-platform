@@ -1,0 +1,15 @@
+# Crawlspace: keeps the pipes from freezing, 40–70°F. Mechanical
+# thermostat backup at 40°F. The box is the sealed IP65 one.
+substitutions:
+  device: heat-crawlspace
+  label: Crawlspace
+  min_c: "4.5"     # 40°F
+  max_c: "21.1"    # 70°F
+  default_c: "7"   # 45°F
+
+packages:
+  common: !include heat-common.yaml
+
+mqtt:
+  client_certificate: !secret heat_crawlspace_cert
+  client_certificate_key: !secret heat_crawlspace_key

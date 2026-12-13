@@ -1,0 +1,56 @@
+// Synthetic regression fixtures for the Inbox → event task (evaluation.js,
+// class "synthetic"). Invented data only: example vendors, example.com
+// addresses, no real people or bookings. Each fixture is an extraction as the
+// Mac agent sends it plus the fields a correct mapping has, chosen to pin the
+// mapping rules most likely to regress (overnight returnDate, bare HH:MM
+// rental times, due date as a bill's date, currency symbols, sail-away time).
+//
+// Published into the intel table as the map-synthetic dataset. A case is
+// immutable once stored: to change a fixture, give it a new id.
+module.exports = [
+  { id: "flight-overnight-1",
+    raw: { event_type: "flight", vendor: "Example Air", title: "Flight EX 100", flight_number: "EX 100", origin: "JFK", destination: "LHR",
+      departure_time: "2027-03-04T21:30", arrival_time: "2027-03-05T09:40", confirmation_number: "ABC123", amount_due: 812.4, currency: "$",
+      source_email_from: "noreply@example.com", notes: "Arrives March 5 (next day)." },
+    expected: { type: "flight", date: "2027-03-04", returnDate: "2027-03-05", airline: "Example Air", flightNumber: "EX 100", fromCity: "JFK", toCity: "LHR",
+      departureTime: "21:30", arrivalTime: "09:40", confirmation: "ABC123", cost: "$812.40" } },
+  { id: "flight-sameday-1",
+    raw: { event_type: "flight", vendor: "Example Air", flight_number: "EX 22", origin: "BOS", destination: "ORD", departure_time: "2027-05-10T07:05",
+      arrival_time: "2027-05-10T09:15", confirmation_number: "QWE789", source_email_from: "noreply@example.com" },
+    expected: { type: "flight", date: "2027-05-10", returnDate: null, flightNumber: "EX 22", fromCity: "BOS", toCity: "ORD", departureTime: "07:05",
+      arrivalTime: "09:15", confirmation: "QWE789" } },
+  { id: "hotel-1",
+    raw: { event_type: "hotel", vendor: "Harbor View Hotel", hotel_name: "Harbor View Hotel", address: "1 Example Quay, Example City", check_in: "2027-06-01",
+      check_out: "2027-06-04", confirmation_number: "HV-55821", amount_due: 640, currency: "€" },
+    expected: { type: "hotel", date: "2027-06-01", checkOutDate: "2027-06-04", venueName: "Harbor View Hotel", venueAddress: "1 Example Quay, Example City",
+      confirmation: "HV-55821", cost: "€640.00" } },
+  { id: "car-rental-1",
+    raw: { event_type: "car_rental", vendor: "Example Rentals", start_date: "2027-07-12", end_date: "2027-07-15", departure_time: "2027-07-12T12:30",
+      arrival_time: "2027-07-15T10:00", confirmation_number: "R-99812", address: "200 Airport Rd, Example City", category: "Compact SUV" },
+    expected: { type: "car_rental", date: "2027-07-12", returnDate: "2027-07-15", pickupTime: "12:30", dropOffTime: "10:00", agency: "Example Rentals",
+      rentalNumber: "R-99812", venueName: "200 Airport Rd, Example City" } },
+  { id: "cruise-1",
+    raw: { event_type: "cruise", vendor: "Example Cruises", cruise_line: "Example Cruises", ship_name: "Example Voyager", sail_date: "2027-09-20",
+      return_date: "2027-09-27", booking_ref: "EC4411", cabin_number: "8123", embarkation_port: "Port A", debarkation_port: "Port A",
+      port_departure_time: "4:00 PM", amount_due: 2210.5, currency: "$" },
+    expected: { type: "cruise", date: "2027-09-20", returnDate: "2027-09-27", ship: "Example Voyager", bookingRef: "EC4411", cabinNumber: "8123",
+      fromCity: "Port A", portDepartureTime: "16:00", boardingTime: null, cost: "$2,210.50" } },
+  { id: "utility-bill-1",
+    raw: { event_type: "utility_bill", vendor: "Example Power", account_number: "000123", statement_date: "2027-02-01", due_date: "2027-02-20",
+      amount_due: 106.98, currency: "€", payment_url: "https://pay.example.com" },
+    expected: { type: "document", date: "2027-02-20", docType: "Invoice", venueName: "Example Power", cost: "€106.98" } },
+  { id: "appointment-1",
+    raw: { event_type: "call", vendor: "Example Dental", appointment_date: "2027-04-08", appointment_time: "2:40 PM", with_whom: "Front desk",
+      address: "5 Example Street, Example City", category: "Dental", is_physical: true },
+    expected: { type: "call", date: "2027-04-08", callTime: "14:40", withWhom: "Front desk", venueName: "Example Dental",
+      venueAddress: "5 Example Street, Example City" } },
+  { id: "train-1",
+    raw: { event_type: "train", vendor: "Example Rail", origin: "Central Station", destination: "North Station", train_number: "417",
+      start_date: "2027-08-02", departure_time: "2027-08-02T08:15", arrival_time: "2027-08-02T11:02", confirmation_number: "TR7781" },
+    expected: { type: "train", date: "2027-08-02", fromCity: "Central Station", toCity: "North Station", operator: "Example Rail", trainNumber: "417",
+      departureTime: "08:15", arrivalTime: "11:02", confirmation: "TR7781" } },
+  { id: "insurance-1",
+    raw: { event_type: "insurance", vendor: "Example Assurance", policy_number: "POL-2027-88", coverage_start: "2027-09-19", coverage_end: "2027-09-28",
+      amount_due: 89, currency: "$" },
+    expected: { type: "policy", date: "2027-09-19", coverageEnd: "2027-09-28", provider: "Example Assurance", confirmation: "POL-2027-88", cost: "$89.00" } },
+];

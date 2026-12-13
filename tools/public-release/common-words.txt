@@ -1,0 +1,27 @@
+# Configuration values that are ordinary words, not personal (not scanned for).
+laptop
+mac-mini
+desktop
+kitchen
+bedroom
+basement
+office
+garage
+crawlspace
+living room
+tenant
+boiler
+baseboard
+room
+us-east-1
+lifedeck_demo_logs
+lifedeck-demo-analytics
+wanderbooks-analytics
+heat-living-room
+heat-crawlspace
+heat-kitchen
+Crawlspace air
+Crawlspace baseboard
+AdventureMetadata
+backup-workstation-mini-heartbeat
+Kitchen mini-split

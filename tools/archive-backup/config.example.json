@@ -1,0 +1,9 @@
+{
+  "source": "~/path/to/personal-ai-agent/logs",
+  "bucket": "tripdeck-archive-<account id>",
+  "profile": "lifedeck-archive",
+  "host": "mac",
+  "rotate": ["launchd_stdout.log"],
+  "rotate_bytes": 67108864,
+  "restart": ["sudo", "-n", "/bin/launchctl", "kickstart", "-k", "system/<the agent's launchd label>"]
+}

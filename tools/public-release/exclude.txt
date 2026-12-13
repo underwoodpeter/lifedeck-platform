@@ -1,0 +1,12 @@
+# Left out of the public repository (paths relative to the repository root).
+# Owner-specific tools (the card importer reads one owner's statements and accounts).
+tools/card-import
+scripts
+# Stray copies of app files at the wrong level.
+app/App.jsx
+app/api.js
+app/auth.js
+app/LoginScreen.jsx
+app/README.md
+# The release tool's private value list, if it were ever tracked.
+tools/public-release/denylist.local

@@ -1,0 +1,425 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Athena analytics over a CloudFront distribution's standard access logs
+  (JSON log format). Creates a Glue database + external table over the raw
+  log bucket, an Athena workgroup with its own query-results bucket, and
+  two views: <HumanViewName> (bot-filtered traffic for SiteHost, with
+  UTM/referrer parsed out) and <FinanceViewName> (the same, scoped to
+  FinancePagePath). Deploy this template once per site -- all the
+  site-specific bits are Parameters, so a second site just means a second
+  stack with different parameter values (and its own GlueDatabaseName so
+  the two don't collide in the Glue catalog).
+  Deploy: aws cloudformation deploy --template-file cloudfront-athena-analytics.yaml
+  --stack-name my-site-analytics --capabilities CAPABILITY_IAM
+  --parameter-overrides LogsBucketName=... LogsPrefix=AWSLogs/<account-id>/CloudFront/ SiteHost=www.example.com
+  (an update re-uses the stack's existing parameter values)
+
+Parameters:
+  LogsBucketName:
+    Type: String
+    Description: S3 bucket CloudFront delivers access logs to.
+  LogsPrefix:
+    Type: String
+    Description: >
+      e.g. AWSLogs/<account-id>/CloudFront/ -- prefix under LogsBucketName the log files sit directly in (no
+      per-day/per-hour subfolders in CloudFront's own log delivery -- date
+      is embedded in each filename instead, e.g.
+      EX1GS1M3EBSLJ.2026-08-17-19.db3f90b6.gz). The raw table is therefore
+      NOT partitioned and scans this whole prefix on every query -- fine
+      at the file sizes/volumes a personal site produces (each file is a
+      few hundred bytes to a few KB), but worth revisiting with real
+      partitioning (or partition projection keyed off a date regex in the
+      filename) if traffic grows enough for scan cost/latency to matter.
+  SiteHost:
+    Type: String
+    Description: >
+      x-host-header value the human-traffic view is scoped to -- this
+      distribution serves more than one host (e.g. www.example.com
+      also shows up in the logs), so this is what picks out just this one
+      site's traffic (e.g. www.example.com).
+  FinancePagePath:
+    Type: String
+    Default: /finance.html
+    Description: cs-uri-stem value the finance-page view is scoped to.
+  GlueDatabaseName:
+    Type: String
+    Default: site_logs
+    Description: Glue/Athena database name. Give a second site's stack a different one.
+  RawTableName:
+    Type: String
+    Default: cloudfront_logs_raw
+  HumanViewName:
+    Type: String
+    Default: human_traffic
+  FinanceViewName:
+    Type: String
+    Default: finance_page_traffic
+  QueryResultsBucketName:
+    Type: String
+    Default: ""
+    Description: >
+      Leave blank to auto-generate a unique bucket name from the stack
+      name + account id (recommended -- lets this template be redeployed
+      per-site without a bucket-name collision).
+
+Conditions:
+  GenerateResultsBucketName: !Equals [!Ref QueryResultsBucketName, ""]
+
+Resources:
+  # ── Athena query results ─────────────────────────────────────────────────
+  AthenaResultsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        !If
+          - GenerateResultsBucketName
+          - !Sub "${AWS::StackName}-athena-results-${AWS::AccountId}"
+          - !Ref QueryResultsBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          # Query result files are disposable -- nothing reads them after
+          # the query that produced them returns, so there's no reason to
+          # keep paying to store them.
+          - Id: ExpireOldResults
+            Status: Enabled
+            ExpirationInDays: 30
+
+  AthenaWorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub "${AWS::StackName}"
+      State: ENABLED
+      WorkGroupConfiguration:
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${AthenaResultsBucket}/"
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: false
+
+  # ── Glue database + raw log table ────────────────────────────────────────
+  GlueDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Ref GlueDatabaseName
+
+  # CloudFront's JSON log format (confirmed against a live sample -- this
+  # is NOT the classic space/tab-delimited "#Fields:" format; every line
+  # is a self-contained JSON object, one per request). Columns are all
+  # STRING and cast where needed in the views rather than in the table
+  # itself, so one malformed/placeholder ("-") value in a numeric-looking
+  # field can't fail the whole SerDe. JSON keys containing "(" / "-"
+  # (e.g. "cs(Host)", "cs-uri-stem") aren't valid Hive identifiers even
+  # backtick-quoted in every context, so each such column is explicitly
+  # mapped via SerdeProperties rather than relying on name auto-matching.
+  RawLogTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref GlueDatabase
+      TableInput:
+        Name: !Ref RawTableName
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: json
+          EXTERNAL: "TRUE"
+        StorageDescriptor:
+          Location: !Sub "s3://${LogsBucketName}/${LogsPrefix}"
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          Compressed: false
+          SerdeInfo:
+            SerializationLibrary: org.openx.data.jsonserde.JsonSerDe
+            Parameters:
+              ignore.malformed.json: "true"
+              mapping.log_date: "date"
+              mapping.log_time: "time"
+              mapping.x_edge_location: "x-edge-location"
+              mapping.sc_bytes: "sc-bytes"
+              mapping.c_ip: "c-ip"
+              mapping.cs_method: "cs-method"
+              mapping.cs_host: "cs(host)"
+              mapping.cs_uri_stem: "cs-uri-stem"
+              mapping.sc_status: "sc-status"
+              mapping.cs_referer: "cs(referer)"
+              mapping.cs_user_agent: "cs(user-agent)"
+              mapping.cs_uri_query: "cs-uri-query"
+              mapping.cs_cookie: "cs(cookie)"
+              mapping.x_edge_result_type: "x-edge-result-type"
+              mapping.x_edge_request_id: "x-edge-request-id"
+              mapping.x_host_header: "x-host-header"
+              mapping.cs_protocol: "cs-protocol"
+              mapping.time_taken: "time-taken"
+              mapping.x_forwarded_for: "x-forwarded-for"
+              mapping.ssl_protocol: "ssl-protocol"
+              mapping.ssl_cipher: "ssl-cipher"
+              mapping.x_edge_response_result_type: "x-edge-response-result-type"
+              mapping.cs_protocol_version: "cs-protocol-version"
+              mapping.fle_status: "fle-status"
+              mapping.fle_encrypted_fields: "fle-encrypted-fields"
+              mapping.c_port: "c-port"
+              mapping.time_to_first_byte: "time-to-first-byte"
+              mapping.x_edge_detailed_result_type: "x-edge-detailed-result-type"
+              mapping.sc_content_type: "sc-content-type"
+              mapping.sc_content_len: "sc-content-len"
+              mapping.sc_range_start: "sc-range-start"
+              mapping.sc_range_end: "sc-range-end"
+          Columns:
+            - { Name: log_date, Type: string }
+            - { Name: log_time, Type: string }
+            - { Name: x_edge_location, Type: string }
+            - { Name: sc_bytes, Type: string }
+            - { Name: c_ip, Type: string }
+            - { Name: cs_method, Type: string }
+            - { Name: cs_host, Type: string }
+            - { Name: cs_uri_stem, Type: string }
+            - { Name: sc_status, Type: string }
+            - { Name: cs_referer, Type: string }
+            - { Name: cs_user_agent, Type: string }
+            - { Name: cs_uri_query, Type: string }
+            - { Name: cs_cookie, Type: string }
+            - { Name: x_edge_result_type, Type: string }
+            - { Name: x_edge_request_id, Type: string }
+            - { Name: x_host_header, Type: string }
+            - { Name: cs_protocol, Type: string }
+            - { Name: time_taken, Type: string }
+            - { Name: x_forwarded_for, Type: string }
+            - { Name: ssl_protocol, Type: string }
+            - { Name: ssl_cipher, Type: string }
+            - { Name: x_edge_response_result_type, Type: string }
+            - { Name: cs_protocol_version, Type: string }
+            - { Name: fle_status, Type: string }
+            - { Name: fle_encrypted_fields, Type: string }
+            - { Name: c_port, Type: string }
+            - { Name: time_to_first_byte, Type: string }
+            - { Name: x_edge_detailed_result_type, Type: string }
+            - { Name: sc_content_type, Type: string }
+            - { Name: sc_content_len, Type: string }
+            - { Name: sc_range_start, Type: string }
+            - { Name: sc_range_end, Type: string }
+
+  # ── Views (Athena has no native CloudFormation resource for these --
+  # they're created by actually running CREATE OR REPLACE VIEW through a
+  # custom-resource Lambda, so they exist and are queryable the moment
+  # this stack finishes deploying, not as a manual follow-up step) ────────
+  ViewSetupFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RunAthenaViewSetup
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+                Resource: "arn:aws:logs:*:*:*"
+              - Effect: Allow
+                Action:
+                  - athena:StartQueryExecution
+                  - athena:GetQueryExecution
+                  - athena:GetQueryResults
+                  - athena:StopQueryExecution
+                Resource: !Sub "arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${AthenaWorkGroup}"
+              - Effect: Allow
+                # CREATE VIEW needs to both read the raw table's metadata
+                # and write the view itself, which Glue also stores as a
+                # table (TableType VIRTUAL_VIEW) -- so this needs create/
+                # update, not just read, on the whole database.
+                Action:
+                  - glue:GetDatabase
+                  - glue:GetTable
+                  - glue:GetTables
+                  - glue:CreateTable
+                  - glue:UpdateTable
+                Resource:
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog"
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${GlueDatabaseName}"
+                  - !Sub "arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${GlueDatabaseName}/*"
+              - Effect: Allow
+                Action: [s3:GetObject, s3:ListBucket]
+                Resource:
+                  - !Sub "arn:aws:s3:::${LogsBucketName}"
+                  - !Sub "arn:aws:s3:::${LogsBucketName}/*"
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:ListBucket, s3:GetBucketLocation]
+                Resource:
+                  - !Sub "arn:aws:s3:::${AthenaResultsBucket}"
+                  - !Sub "arn:aws:s3:::${AthenaResultsBucket}/*"
+
+  ViewSetupFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt ViewSetupFunctionRole.Arn
+      Timeout: 120
+      MemorySize: 256
+      Code:
+        ZipFile: |
+          import json
+          import time
+          import urllib.request
+          import boto3
+
+          athena = boto3.client("athena")
+
+          def send(event, context, status, reason=None):
+              body = json.dumps({
+                  "Status": status,
+                  "Reason": reason or "See CloudWatch Logs: " + context.log_stream_name,
+                  "PhysicalResourceId": event.get("PhysicalResourceId") or event["LogicalResourceId"],
+                  "StackId": event["StackId"],
+                  "RequestId": event["RequestId"],
+                  "LogicalResourceId": event["LogicalResourceId"],
+                  "Data": {},
+              }).encode("utf-8")
+              req = urllib.request.Request(
+                  event["ResponseURL"], data=body, method="PUT",
+                  headers={"Content-Type": "", "Content-Length": str(len(body))},
+              )
+              urllib.request.urlopen(req)
+
+          def run_query(sql, database, workgroup):
+              qid = athena.start_query_execution(
+                  QueryString=sql,
+                  QueryExecutionContext={"Database": database},
+                  WorkGroup=workgroup,
+              )["QueryExecutionId"]
+              for _ in range(45):
+                  status = athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]
+                  state = status["State"]
+                  if state == "SUCCEEDED":
+                      return
+                  if state in ("FAILED", "CANCELLED"):
+                      raise Exception("Query failed (%s): %s\nSQL: %s" % (state, status.get("StateChangeReason"), sql))
+                  time.sleep(2)
+              raise Exception("Query timed out: " + sql)
+
+          def handler(event, context):
+              try:
+                  props = event["ResourceProperties"]
+                  if event["RequestType"] in ("Create", "Update"):
+                      # Order matters -- FinanceViewSql selects from the
+                      # human-traffic view, which must exist first.
+                      run_query(props["HumanViewSql"], props["Database"], props["WorkGroup"])
+                      run_query(props["FinanceViewSql"], props["Database"], props["WorkGroup"])
+                  # Delete: views are left in place on purpose -- dropping
+                  # them isn't reversible and a stack delete shouldn't
+                  # silently take query access away from something else
+                  # that might be reading these views. DROP VIEW manually
+                  # if you're fully decommissioning this.
+                  send(event, context, "SUCCESS")
+              except Exception as e:
+                  print("ERROR: %s" % e)
+                  send(event, context, "FAILED", reason=str(e))
+
+  ViewSetup:
+    Type: Custom::AthenaViewSetup
+    Properties:
+      ServiceToken: !GetAtt ViewSetupFunction.Arn
+      Database: !Ref GlueDatabaseName
+      WorkGroup: !Ref AthenaWorkGroup
+      # Re-running on every deploy is deliberate (CREATE OR REPLACE VIEW is
+      # idempotent) -- this property changing whenever the SQL text below
+      # changes is what makes `cloudformation deploy` with an edited
+      # template actually pick up the edit, rather than CFN seeing an
+      # unchanged custom-resource property set and skipping the Lambda call.
+      HumanViewSql: !Sub |
+        CREATE OR REPLACE VIEW ${HumanViewName} AS
+        WITH base AS (
+          SELECT
+            date_parse(log_date || ' ' || log_time, '%Y-%m-%d %H:%i:%s') AS request_ts,
+            log_date AS request_date,
+            log_time AS request_time,
+            c_ip,
+            cs_method,
+            -- x-host-header (NOT cs(Host), which CloudFront always logs as
+            -- the raw *.cloudfront.net domain regardless of which custom
+            -- domain the viewer actually requested) is the Host header the
+            -- viewer sent -- the field that actually distinguishes
+            -- blog.example.com from www.example.com on a
+            -- distribution serving both.
+            x_host_header AS site_host,
+            cs_uri_stem,
+            url_decode(cs_uri_query) AS uri_query,
+            TRY_CAST(sc_status AS INTEGER) AS sc_status,
+            CASE WHEN cs_referer = '-' THEN NULL ELSE url_decode(cs_referer) END AS referer,
+            CASE WHEN cs_referer = '-' OR cs_referer IS NULL THEN NULL
+                 ELSE url_extract_host(url_decode(cs_referer)) END AS referer_host,
+            lower(url_decode(cs_user_agent)) AS user_agent,
+            regexp_extract(url_decode(cs_uri_query), 'utm_source=([^&]*)', 1) AS utm_source,
+            regexp_extract(url_decode(cs_uri_query), 'utm_medium=([^&]*)', 1) AS utm_medium,
+            regexp_extract(url_decode(cs_uri_query), 'utm_campaign=([^&]*)', 1) AS utm_campaign,
+            x_edge_location,
+            TRY_CAST(sc_bytes AS BIGINT) AS sc_bytes,
+            TRY_CAST(time_taken AS DOUBLE) AS time_taken
+          FROM ${RawTableName}
+          WHERE x_host_header = '${SiteHost}'
+            AND cs_method = 'GET'
+            AND cs_user_agent IS NOT NULL AND cs_user_agent <> '-'
+        )
+        SELECT * FROM base
+        -- Only requests that served a page. Vulnerability scanners (/900/,
+        -- /public/getConfig, ...) send browser-looking user agents, so the
+        -- list below misses them -- but they only ever get 403 (no such S3
+        -- key) or 301 (http->https), which a real visitor's page view never is.
+        WHERE sc_status IN (200, 304)
+          AND user_agent NOT LIKE '%bot%'
+          AND user_agent NOT LIKE '%spider%'
+          AND user_agent NOT LIKE '%crawl%'
+          AND user_agent NOT LIKE '%slurp%'
+          AND user_agent NOT LIKE '%facebookexternalhit%'
+          AND user_agent NOT LIKE '%pingdom%'
+          AND user_agent NOT LIKE '%uptimerobot%'
+          AND user_agent NOT LIKE '%headlesschrome%'
+          AND user_agent NOT LIKE '%python-requests%'
+          AND user_agent NOT LIKE '%go-http-client%'
+          AND user_agent NOT LIKE '%curl/%'
+          AND user_agent NOT LIKE '%wget%'
+          AND user_agent NOT LIKE '%scrapy%'
+          AND user_agent NOT LIKE '%semrush%'
+          AND user_agent NOT LIKE '%ahrefs%'
+          AND user_agent NOT LIKE '%mj12bot%'
+          AND user_agent NOT LIKE '%petalbot%'
+          AND user_agent NOT LIKE '%dotbot%'
+          AND user_agent NOT LIKE '%amazonbot%'
+          AND user_agent NOT LIKE '%claudebot%'
+          AND user_agent NOT LIKE '%gptbot%'
+          AND user_agent NOT LIKE '%bytespider%'
+          AND user_agent NOT LIKE '%ccbot%'
+          AND user_agent NOT LIKE '%statuscake%'
+          AND user_agent NOT LIKE '%site24x7%'
+          AND user_agent NOT LIKE '%monitor%'
+      FinanceViewSql: !Sub |
+        CREATE OR REPLACE VIEW ${FinanceViewName} AS
+        SELECT * FROM ${HumanViewName}
+        WHERE cs_uri_stem = '${FinancePagePath}'
+
+Outputs:
+  GlueDatabaseName:
+    Value: !Ref GlueDatabaseName
+  RawTableName:
+    Value: !Ref RawTableName
+  HumanViewName:
+    Value: !Ref HumanViewName
+  FinanceViewName:
+    Value: !Ref FinanceViewName
+  AthenaWorkGroupName:
+    Value: !Ref AthenaWorkGroup
+  QueryResultsBucket:
+    Value: !Ref AthenaResultsBucket

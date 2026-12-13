@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment (real values -- copy app/.env.example)
+app/.env
+app/.env.prod
+app/.env.v2
+app/.env.local
+
+# Build output
+app/dist/
+cdk/dist/
+cdk/cdk.out/
+
+# AWS / local
+cdk.context.json
+app/src/.expo/
+__pycache__/
+.DS_Store
+cdk/config.json
+
+# The public release's personal value list (tools/public-release; never shipped)
+tools/public-release/denylist.local

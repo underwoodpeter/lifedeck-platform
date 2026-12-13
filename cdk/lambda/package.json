@@ -1,0 +1,9 @@
+{
+  "name": "tripdeck-lambda",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.600.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.600.0"
+  }
+}

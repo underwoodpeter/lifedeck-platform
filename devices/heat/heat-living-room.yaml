@@ -1,0 +1,14 @@
+# Living room: comfort, 50–75°F. Mechanical thermostat backup at 50°F.
+substitutions:
+  device: heat-living-room
+  label: Living room
+  min_c: "10"      # 50°F
+  max_c: "24"      # 75°F
+  default_c: "20"  # 68°F
+
+packages:
+  common: !include heat-common.yaml
+
+mqtt:
+  client_certificate: !secret heat_living_room_cert
+  client_certificate_key: !secret heat_living_room_key

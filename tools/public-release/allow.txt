@@ -1,0 +1,26 @@
+# Known-safe matches of the generic patterns: "<file regex> <match regex>".
+.* (example|test|invalid|localhost|users\.noreply\.github)\b
+.* @(aws-sdk|types|vitejs|eslint|babel|rolldown|smithy|aws-crypto|aws-cdk)/
+.* (noreply|no-reply|donotreply|alerts|billing|res|air|x)@[a-z.]*example\.(com|invalid|org)
+.* @(sns\.amazonaws\.com|lifedeck\.app)$
+.* -(checkout|debark|expiry|reminders)@lifedeck\.app
+.* \b(111111111111|222222222222|333333333333|444444444444|123456789012|000000000000)\b
+.* \b00000000-0000-0000-0000-000000000000\b
+.* \b10\.0\.0\.\d+|192\.168\.1\.\d+\b
+.* /home/(user|runner|ubuntu)
+.* \b([0-9a-f])\1{7}-\1{4}-\1{4}-\1{4}-\1{12}\b
+.* \b([0-9a-f])\1{7}-\1{4}-4\1{3}-8\1{3}-\1{12}\b
+(tools/graph-recovery/.*|RUNBOOK\.md|cdk/lambda/.*) -----BEGIN [A-Z ]*PRIVATE KEY-----
+package(-lock)?\.json .*
+.* \b(x{6,}|X{6,})\b
+.* \b([0-9])\1{11}\b
+.* \b111122223333\b
+.* you@email\.com
+.* special_needs@(celebrity|rccl)\.com
+.* @(notification\.)?(examplebank|otherbank)\.com
+.* @notification\.capitalone\.com
+.* _X{6,}
+.* your@email\.com
+.* fidelity\.alerts@fidelity\.com
+tools/public-release/release\.js zzfakeapi0\.execute-api
+tools/public-release/release\.js _FAKE[P]OOL0

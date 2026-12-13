@@ -1,0 +1,5 @@
+# Wi-Fi password, device certificates and private keys -- never committed
+secrets.yaml
+certs/
+.esphome/
+firmware-backups/

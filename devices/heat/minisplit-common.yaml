@@ -1,0 +1,99 @@
+# Everything a Midea mini-split dongle shares: a SMLIGHT SLWF-01Pro r2.2
+# (ESP-12F = ESP8266, 4 MB) in the indoor unit's USB port, running ESPHome's
+# Midea climate over the unit's UART -- the dongle's USB-A plug carries it on
+# D+/D- (IO12 TX, IO14 RX, 9600 baud). Flash it through its separate USB-C
+# port. Each unit's own file (heat-kitchen.yaml, ...) is just its name, label
+# and relay password; ./add-minisplit.sh writes one.
+#
+# Not like the heat boards: an ESP8266 can't do the client certificate AWS
+# IoT requires, so it talks plain MQTT (username + password), from the
+# exceptions network, to the Mac Mini's mosquitto, which relays
+# lifedeck/heat/<device>/... to IoT Core under its own certificate
+# (devices/heat/bridge). The topics are the heat boards' own, so heat.js and
+# the Heat tab treat it as a zone ("minisplit" in cdk/config.json). The unit
+# runs itself; LifeDeck sends a mode and setpoint, and its remote keeps
+# working alongside (the last change wins).
+
+substitutions:
+  device: heat-minisplit     # = the IoT thing name the Mini's relay connects as
+  label: Mini-split
+
+esphome:
+  name: ${device}
+  friendly_name: ${label}
+
+esp8266:
+  board: esp12e
+  restore_from_flash: true   # keep the last mode/setpoint across a power cut
+
+logger:
+  level: INFO
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  # The exceptions network: its own subnet like
+  # the IoT network, but the router lets it reach the main LAN -- the IoT one is
+  # walled off from it, so couldn't reach the Mini's relay.
+  ssid: !secret exceptions_wifi_ssid
+  password: !secret exceptions_wifi_password
+  ap:                                  # its own hotspot if Wi-Fi is lost for a while
+    ssid: ${device}
+    password: !secret fallback_password
+
+captive_portal:
+
+mqtt:
+  broker: !secret bridge_host          # the Mac Mini's reserved LAN address
+  port: 1883
+  username: ${device}
+  # password: each unit's own file sets it (its <device>_bridge_password secret)
+  client_id: ${device}
+  discovery: false
+  discover_ip: false
+  topic_prefix: lifedeck/heat/${device}
+  log_topic: null
+  keepalive: 60s
+  birth_message:
+    topic: lifedeck/heat/${device}/status
+    payload: online
+    retain: true
+  will_message:                        # the Mini's broker sends this if the dongle drops off
+    topic: lifedeck/heat/${device}/status
+    payload: offline
+    retain: true
+
+uart:                                  # to the indoor unit (software serial on these pins)
+  tx_pin: GPIO12
+  rx_pin: GPIO14
+  baud_rate: 9600
+
+climate:
+  - platform: midea
+    name: Heat                         # "heat": the same climate/heat/... topics as the heat boards
+    id: heat
+    period: 1s
+    timeout: 2s
+    num_attempts: 3
+    autoconf: true                     # read the unit's own modes and limits
+    beeper: false                      # no beep at night when LifeDeck changes the setpoint
+    visual:
+      min_temperature: 17              # °C, the Midea range (heat.js clamps to 63-86°F)
+      max_temperature: 30
+      temperature_step: 0.5
+    outdoor_temperature:
+      name: Outdoor temperature        # → outdoorF on the zone
+
+sensor:
+  # The unit's room reading as its own sensor: heat.js takes the zone's
+  # temperature from sensor/temperature/state, every 30 s like the boards.
+  - platform: template
+    name: Temperature
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: 30s
+    lambda: 'return id(heat).current_temperature;'
+    filters:
+      - filter_out: nan

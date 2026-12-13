@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>__LABEL__</string>
+
+	<!-- Installed copy under ~/Library/Application Support (launchd jobs
+	     can't read Documents); install.sh copies it there
+	     and fills in the job label and home folder. -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/python3</string>
+		<string>__HOME__/Library/Application Support/power-poll/power_poll.py</string>
+	</array>
+
+	<key>StartInterval</key>
+	<integer>60</integer>
+
+	<key>RunAtLoad</key>
+	<true/>
+
+	<key>ProcessType</key>
+	<string>Standard</string>
+	<key>LowPriorityIO</key>
+	<false/>
+
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/power-poll.log</string>
+</dict>
+</plist>
