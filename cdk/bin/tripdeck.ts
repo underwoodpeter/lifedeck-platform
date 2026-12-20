@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { TripdeckStack } from "../lib/tripdeck-stack";
 import { LifeDeckDemoStack } from "../lib/demo-stack";
+import { CompetitionDemoAccessStack } from "../lib/competition-demo-access-stack";
 
 // Owner details and optional extras live in cdk/config.json (gitignored) --
 // copy config.example.json to start -- or, for a deployment kept outside the
@@ -27,6 +28,18 @@ if (config.v2) new TripdeckStack(app, "TripdeckStackV2", { env, suffix: "v2", ..
 new LifeDeckDemoStack(app, "LifeDeckDemoStack", { env });
 
 // ── OpenClaw Challenge demo (static, the recovered synthetic household) ──────
-// A second, independent copy: its own bucket, distribution, logs and stack.
-new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { env, site: "competition-demo",
+// A second, independent copy, isolated for a shared account: only its two buckets, a
+// distribution and log delivery, all tagged. Bootstrapless (no CDK bootstrap roles or
+// assets): deployed with plain CloudFormation through the roles below, never through
+// the CDK execution role.
+new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { env, site: "competition-demo", isolated: true,
+  synthesizer: new cdk.BootstraplessSynthesizer(),
   description: "LifeDeck OpenClaw Challenge demo: static site, synthetic data, browser only" });
+// Its deployment roles and budget, from the private configuration:
+//   "competitionDemo": { "adminRoleArn": "...", "budgetEmail": "...", "budgetLimitUsd": 5 }
+if (config.competitionDemo) new CompetitionDemoAccessStack(app, "LifeDeckCompetitionDemoAccessStack", { env,
+  synthesizer: new cdk.BootstraplessSynthesizer(),
+  site: "competition-demo", siteStackName: "LifeDeckCompetitionDemoStack",
+  adminRoleArn: config.competitionDemo.adminRoleArn, budgetEmail: config.competitionDemo.budgetEmail,
+  budgetLimitUsd: Number(config.competitionDemo.budgetLimitUsd) || 5,
+  description: "LifeDeck OpenClaw Challenge demo: its deployment roles (scoped to the demo only) and budget" });
