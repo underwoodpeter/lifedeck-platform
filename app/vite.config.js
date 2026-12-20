@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
+import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 
 // `vite build --mode demo` builds the public demo: the same app, with api.js
 // and auth.js swapped for src/demo/ versions that run on sample data in the
@@ -40,6 +42,16 @@ const competitionSwap = {
   // one listener to App.jsx (the search jump to the record's day, then the record).
   // App.jsx itself is unchanged, so no other build contains it.
   transform(code, id) {
+    // Nothing third-party: the fonts and jsPDF the shared app loads from Google Fonts
+    // and cdnjs are served from this site (src/demo/competition/vendor/, licences included).
+    const rewrite = (pattern, to) => {
+      if (!pattern.test(code)) throw new Error(`competition demo: no third-party URL to rewrite in ${id}`)
+      return code.replace(pattern, to)
+    }
+    if (id.endsWith('/src/lib/theme.js') || id.endsWith('/src/LoginScreen.jsx'))
+      return rewrite(/@import url\('https:\/\/fonts\.googleapis\.com\/css2\?[^']*'\);/g, "@import url('/assets/fonts.css');")
+    if (id.endsWith('/src/lib/pdf.js'))
+      return rewrite(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf\/2\.5\.1\/jspdf\.umd\.min\.js/g, '/assets/vendor/jspdf.umd.min.js')
     if (!id.endsWith('/src/App.jsx')) return null
     const anchor = 'const openFlag=(obj,m)=>{setEditing(obj);setFocusField(m.field);};'
     if (!code.includes(anchor)) throw new Error('competition demo: App.jsx navigation anchor not found')
@@ -53,6 +65,19 @@ const competitionSwap = {
     window.addEventListener("lifedeck-demo:open",onOpen);
     return ()=>window.removeEventListener("lifedeck-demo:open",onOpen);
   });`)
+  },
+  generateBundle() {
+    const vendor = fileURLToPath(new URL('src/demo/competition/vendor/', import.meta.url))
+    const emit = (fileName, file) => this.emitFile({ type: 'asset', fileName, source: fs.readFileSync(path.join(vendor, file)) })
+    emit('assets/fonts.css', 'fonts.css')
+    for (const f of fs.readdirSync(path.join(vendor, 'fonts'))) emit(`assets/fonts/${f}`, `fonts/${f}`)
+    // jsPDF isn't committed: tools/competition-demo/fetch-jspdf.sh puts the pinned file in place.
+    const want = JSON.parse(fs.readFileSync(path.join(vendor, 'SOURCES.json'), 'utf8')).jspdf.sha256
+    const jspdf = path.join(vendor, 'jspdf.umd.min.js')
+    if (!fs.existsSync(jspdf)) throw new Error('competition demo: jsPDF missing; run tools/competition-demo/fetch-jspdf.sh')
+    if (createHash('sha256').update(fs.readFileSync(jspdf)).digest('hex') !== want) throw new Error('competition demo: jsPDF is not the pinned file')
+    emit('assets/vendor/jspdf.umd.min.js', 'jspdf.umd.min.js')
+    for (const f of fs.readdirSync(vendor).filter(f => f.startsWith('LICENSE-') || f === 'SOURCES.json')) emit(`assets/licenses/${f}`, f)
   },
   transformIndexHtml(html) {
     const desc = 'The synthetic household from the OpenClaw Challenge video, in LifeDeck\'s real interface. Browser only: no sign-in, backend or AI call.'

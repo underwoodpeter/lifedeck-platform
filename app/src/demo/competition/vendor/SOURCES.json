@@ -1,0 +1,99 @@
+{
+ "fonts": [
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-ext-400-normal.woff2",
+   "sha256": "0cb8d8cdde6535c3c0d5efd3f3a8dc451ca892c9d708acf5198ed3ea55637ba8"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-400-normal.woff2",
+   "sha256": "98ffc84a339a19a2b3af38d8ead818823eed865bdc419693c77c9929494acca2"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-ext-600-normal.woff2",
+   "sha256": "d7c7009f94a48b697ded030598f3d94f7ff94bf94bdc8018633653edc93eb7f7"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-600-normal.woff2",
+   "sha256": "f1dc13cad7ce032771fc930cca6f5693074faf907cd67e051b74f508b7721265"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-ext-700-normal.woff2",
+   "sha256": "f1c45224922ef9247ef025b780abff888af301b4b1bd251d11997bd0a3ab3178"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-700-normal.woff2",
+   "sha256": "0aad69416fc0ccf6f340647c46e759d5c6e4628d92576b279ec5ada0afbd9d35"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-ext-800-normal.woff2",
+   "sha256": "891968b2978b2f5b054c8e79589429835f6ec3a3b884146e5e317651df37a3d3"
+  },
+  {
+   "package": "@fontsource/syne@5.3.0",
+   "file": "syne-latin-800-normal.woff2",
+   "sha256": "1a340e84b78c7e1e7ed24306d682fdcd6dc8cc6cb52b158fbaf22c03f7f001c3"
+  },
+  {
+   "package": "@fontsource/dm-mono@5.3.0",
+   "file": "dm-mono-latin-ext-300-normal.woff2",
+   "sha256": "f83e7a31075106e71e83dbad864fcad190e63f7ae2466b1b48103ddd08c51be6"
+  },
+  {
+   "package": "@fontsource/dm-mono@5.3.0",
+   "file": "dm-mono-latin-300-normal.woff2",
+   "sha256": "501783994f7dff0aa75b820bdeee9f4d1a0a2f04c51be17b278c3d339d98f3e7"
+  },
+  {
+   "package": "@fontsource/dm-mono@5.3.0",
+   "file": "dm-mono-latin-ext-400-normal.woff2",
+   "sha256": "a52e19ebe0398c9c0f8fa28a0c5e9a6bc324f35d9f0881c9aa407d10af447175"
+  },
+  {
+   "package": "@fontsource/dm-mono@5.3.0",
+   "file": "dm-mono-latin-400-normal.woff2",
+   "sha256": "e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e"
+  },
+  {
+   "package": "@fontsource/dm-mono@5.3.0",
+   "file": "dm-mono-latin-ext-500-normal.woff2",
+   "sha256": "8711f938c3f04f91e35ae64ebc7f2eecd800d2ae1c3542f6c837c758a50422f5"
+  },
+  {
+   "package": "@fontsource/dm-mono@5.3.0",
+   "file": "dm-mono-latin-500-normal.woff2",
+   "sha256": "9964608a849396bd00c4bfd7034afe03486469dcf20b4f6b8cbdfdd310369951"
+  },
+  {
+   "package": "@fontsource/inter@5.3.0",
+   "file": "inter-latin-ext-600-normal.woff2",
+   "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf"
+  },
+  {
+   "package": "@fontsource/inter@5.3.0",
+   "file": "inter-latin-600-normal.woff2",
+   "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+  },
+  {
+   "package": "@fontsource/inter@5.3.0",
+   "file": "inter-latin-ext-700-normal.woff2",
+   "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
+  },
+  {
+   "package": "@fontsource/inter@5.3.0",
+   "file": "inter-latin-700-normal.woff2",
+   "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+  }
+ ],
+ "jspdf": {
+  "package": "jspdf@2.5.1",
+  "file": "jspdf.umd.min.js",
+  "sha256": "98ccf17aa10c20bb1301762618fcc9b6ab3a4e7f26b6071d64d0b41154df3875"
+ }
+}

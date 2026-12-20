@@ -21,8 +21,15 @@ This lives on the `competition-demo` branch only and is not merged into `main`. 
   - fixed dates, as recorded through 2026-12-18 01:28:58Z.
 - **`app/src/demo/competition/api.js`:** a fork of the general demo's `api.js`. It has its own storage keys (`lifedeck_competition_*`) and a dataset version check: a visitor's edits from an older version are kept, never overwritten, and a reset is offered. The owner/guest perspective switch is illustrative only. The guest dataset is read-only and held in memory.
 - **`app/src/demo/competition/banner.js`:** the banner and disclosure, the recorded findings with links to their records, reset, and provenance.
+- **Owner view masking, as the server did it:** the fork applies the public `cdk/lambda/masking.js` (byte-identical to the deployed build's) to what it returns. On this household that masks the two Wi-Fi passwords (`••••••`). Passport numbers were never masked by the server and aren't here. Saving keeps the stored originals (`masking.restore`), and the stored dataset is never changed.
+- **Nothing third-party:** the shared app loads its fonts from Google Fonts and jsPDF from cdnjs. This build serves both from its own origin (`app/src/demo/competition/vendor/`, made by `tools/competition-demo/vendor-assets.mjs`):
+  - Syne, DM Mono and Inter (Latin and Latin Extended, the weights the app asks for), from `@fontsource` 5.3.0, under the SIL Open Font License 1.1;
+  - jsPDF 2.5.1, MIT.
+
+  The licences ship with the site under `assets/licenses/`, with `SOURCES.json` giving each file's SHA-256.
 - **`app/vite.config.js`:** `--mode competition` builds this into `dist-competition/`. It also adds one listener to `App.jsx` at build time, so the findings can open records through the app's own navigation. `App.jsx` itself is unchanged, so no other build contains the listener.
 - **`cdk`:** `LifeDeckCompetitionDemoStack` is a second, independent `LifeDeckDemoStack`, with its own bucket, distribution and visit logs. `LifeDeckDemoStack`'s template is unchanged.
+- **jsPDF is not committed** (its contributors' addresses trip the privacy scan): `tools/competition-demo/fetch-jspdf.sh` fetches `jspdf@2.5.1` from npm and refuses anything but the SHA-256 in `SOURCES.json`; the build refuses without it.
 - **`deploy-competition-demo.sh`:** builds from a clean checkout and uploads to that stack. It also writes a `build-info.json` with the commit, the dataset version and the SHA-256 of every file.
 
 ## Provenance
