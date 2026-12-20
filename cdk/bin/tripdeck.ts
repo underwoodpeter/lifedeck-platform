@@ -35,22 +35,24 @@ new LifeDeckDemoStack(app, "LifeDeckDemoStack", { env });
 //   "web": { "domain": "...", "hostedZoneId": "...", "adminRoleArn": "...", "budgetEmail": "...", "budgetLimitUsd": 5 }
 if (config.web) {
   const w = config.web, zone = { hostedZoneId: w.hostedZoneId, hostedZoneName: w.domain };
-  const bootstrapless = new cdk.BootstraplessSynthesizer();
+  // No CDK bootstrap roles or assets, and no AWS::CDK::Metadata resource: a site's template
+  // holds only a static site's resource types (deploy-site.sh and the deployer's IAM refuse others).
+  const bootstrapless = new cdk.BootstraplessSynthesizer(), standalone = { env, synthesizer: bootstrapless, analyticsReporting: false };
   const sites = [
     { site: "website", stackName: "LifeDeckWebsiteStack", domainNames: [w.domain, `www.${w.domain}`], viewerFunction: true },
     { site: "competition-demo", stackName: "LifeDeckCompetitionDemoStack", domainNames: [`demo.${w.domain}`] },
   ];
   // The website: static pages, no scripts at all.
-  new LifeDeckDemoStack(app, "LifeDeckWebsiteStack", { env, synthesizer: bootstrapless, site: "website",
+  new LifeDeckDemoStack(app, "LifeDeckWebsiteStack", { ...standalone, site: "website",
     description: "LifeDeck public website: static pages, no scripts, cookies or tracking",
     isolated: { domainNames: sites[0].domainNames, ...zone, directoryIndexes: true, redirectToPrimary: true,
       contentSecurityPolicy: "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
   // The OpenClaw Challenge demo: the app on the recovered synthetic household, browser only.
-  new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { env, synthesizer: bootstrapless, site: "competition-demo",
+  new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { ...standalone, site: "competition-demo",
     description: "LifeDeck OpenClaw Challenge demo: static site, synthetic data, browser only",
     isolated: { domainNames: sites[1].domainNames, ...zone, spa: true,
       contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
-  new WebAccessStack(app, "LifeDeckWebAccessStack", { env, synthesizer: bootstrapless, sites, hostedZoneId: w.hostedZoneId,
+  new WebAccessStack(app, "LifeDeckWebAccessStack", { ...standalone, sites, hostedZoneId: w.hostedZoneId,
     adminRoleArn: w.adminRoleArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5,
     description: "LifeDeck public sites: per-site deployment roles (each scoped to its own stack) and a budget" });
 }

@@ -23,7 +23,10 @@ const headers = {
 // OMIT_HEADERS=<name,...> leaves headers out, to isolate a test tool's own limitation.
 for (const h of (process.env.OMIT_HEADERS || "").split(",").filter(Boolean)) delete headers[h];
 const spa = (dist.CustomErrorResponses || []).some(e => e.ResponseCode === 200);
-const indexes = res.some(r => r.Type === "AWS::CloudFront::Function");
+// The template's own CloudFront Function, run as CloudFront would run it on each request.
+const fnCode = res.find(r => r.Type === "AWS::CloudFront::Function")?.Properties.FunctionCode;
+const viewerRequest = fnCode ? new Function(fnCode + "\nreturn handler;")() : null;
+const primary = (dist.Aliases || [])[0];
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2",
   ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 // HSTS only to the tests' own header checks: over plain local HTTP, WebKit and Firefox would
@@ -34,11 +37,19 @@ const send = (r, code, file) => { const h = { ...headers }; if (!hsts) delete h[
 
 http.createServer((req, r) => {
   hsts = req.headers["x-expect-hsts"] === "1";
-  let uri = decodeURIComponent(new URL(req.url, "http://x").pathname);
-  if (indexes) {                                           // the CloudFront Function's rules
-    if (uri.endsWith("/")) uri += "index.html";
-    else if (uri.lastIndexOf(".") < uri.lastIndexOf("/")) { r.writeHead(301, { "X-Content-Type-Options": "nosniff", Location: uri + "/" }); return r.end(); }
+  let uri = req.url.split("?")[0];                         // the raw path, as CloudFront passes it (//x is a path, not a host)
+  if (viewerRequest) {
+    // Requests arrive as the primary name unless a test asks for another (x-test-host).
+    const x = viewerRequest({ request: { uri, method: req.method, querystring: {}, headers: { host: { value: req.headers["x-test-host"] || primary } } } });
+    if (x.statusCode) {
+      // Locally, a redirect to https://<primary>/... is followed on this server; the
+      // function's real Location is kept for the tests in X-Function-Location.
+      const to = x.headers.location.value, local = to.startsWith(`https://${primary}/`) ? to.slice(`https://${primary}`.length) : to;
+      r.writeHead(x.statusCode, { "X-Content-Type-Options": "nosniff", Location: local, "X-Function-Location": to }); return r.end();
+    }
+    uri = x.uri;
   } else if (uri === "/") uri = "/index.html";
+  uri = decodeURIComponent(uri);
   const file = path.resolve(dir, "." + path.normalize(uri));
   if (file.startsWith(path.resolve(dir)) && fs.existsSync(file) && fs.statSync(file).isFile()) return send(r, 200, file);
   return spa ? send(r, 200, path.join(dir, "index.html")) : send(r, 404, path.join(dir, "404.html"));

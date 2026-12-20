@@ -42,9 +42,9 @@ This page describes the public release, **v0.1.0**. It says what LifeDeck does t
 
 ## This website and the demo
 
-- **No cookies, no analytics, no tracking.** This site sets no cookies, runs no scripts, loads nothing from any other domain (no external fonts), and keeps no access logs.
+- **No cookies, no analytics, no tracking.** This site sets no cookies, runs no scripts, loads nothing from any other domain (no external fonts), and keeps no access logs. Its operation is watched only through aggregate request and error counts and a monthly cost budget, which hold no information about individual visitors.
 - **The demo runs entirely in your browser.** [demo.lifedeckai.org](https://demo.lifedeckai.org/) holds synthetic data only, keeps your changes in your browser's own storage, and makes no sign-in, backend or AI request. It is separate from this site, with its own storage, and has no access to any real LifeDeck data.
 
 ## Reporting a vulnerability
 
-Please don't post details of a vulnerability in a public issue. Open an issue on [the lifedeck-platform repository](https://github.com/underwoodpeter/lifedeck-platform/issues) asking for a private contact, and the details can be shared privately from there.
+Please report vulnerabilities privately, through GitHub's private vulnerability reporting: [report a vulnerability](https://github.com/underwoodpeter/lifedeck-platform/security/advisories/new) on the lifedeck-platform repository. Only the maintainer can see the report. Please don't post details in a public issue. See [SECURITY.md](https://github.com/underwoodpeter/lifedeck-platform/blob/main/SECURITY.md) for what to include and what to expect.

@@ -15,7 +15,9 @@ import * as budgets   from "aws-cdk-lib/aws-budgets";
 //                    certificate), its named CloudFront Function, origin access controls and
 //                    response-headers policies (which can't carry tags), and DNS records in the
 //                    one hosted zone, limited to its own names (A/AAAA, certificate validation).
-// Both explicitly deny every other bucket, hosted zone, distribution, certificate and stack,
+// The deployer's change sets may hold only a static site's resource types and may never import
+// an existing resource. Both roles explicitly deny every other bucket, hosted zone,
+// distribution, certificate and stack, moving a domain name between distributions,
 // hosted-zone and domain changes, and the services LifeDeck production runs on (DynamoDB,
 // Lambda, Cognito, Bedrock, API Gateway, KMS, IAM, SSM, Secrets Manager, EventBridge, EC2).
 // One monthly budget covers every site's tag (activate the tag as a cost allocation tag
@@ -59,8 +61,12 @@ export class WebAccessStack extends cdk.Stack {
     const certificates = `arn:aws:acm:${region}:${acct}:certificate/*`;
     const tagged = { StringEquals: { "aws:ResourceTag/lifedeck:site": site } };
     const tagging = { StringEquals: { "aws:RequestTag/lifedeck:site": site } };
-    // DNS names this site may write: its own names, and certificate validation under them.
-    const names = p.domainNames.flatMap(n => [n, `_*.${n}`]);
+    // DNS names this site may write: its own names, and ACM's validation records for them
+    // (_<32 hex characters>.<name>; ? matches one character, so nothing longer or shorter,
+    // and nothing under another site's name, such as _<hash>.demo.<domain> for the website).
+    const names = p.domainNames.flatMap(n => [n, `_${"?".repeat(32)}.${n}`]);
+    const siteTypes = ["AWS::S3::Bucket", "AWS::S3::BucketPolicy", "AWS::CloudFront::Distribution", "AWS::CloudFront::OriginAccessControl",
+      "AWS::CloudFront::ResponseHeadersPolicy", "AWS::CertificateManager::Certificate", "AWS::Route53::RecordSet", ...(p.viewerFunction ? ["AWS::CloudFront::Function"] : [])];
 
     const deny = (sid: string, actions: string[], extra: Partial<iam.PolicyStatementProps>) =>
       new iam.PolicyStatement({ sid, effect: iam.Effect.DENY, actions, ...extra });
@@ -72,6 +78,7 @@ export class WebAccessStack extends cdk.Stack {
         "acm:DeleteCertificate", "acm:RemoveTagsFromCertificate", "acm:UpdateCertificateOptions"],
         { resources: [distributions, certificates], conditions: { StringNotEquals: { "aws:ResourceTag/lifedeck:site": site } } }),
       deny("DenyOtherHostedZones", ["route53:ChangeResourceRecordSets", "route53:ChangeTagsForResource"], { notResources: [zoneArn] }),
+      deny("DenyAliasMoves", ["cloudfront:AssociateAlias"], { resources: ["*"] }),
       deny("DenyHostedZoneChanges", ["route53:CreateHostedZone", "route53:DeleteHostedZone", "route53:UpdateHostedZoneComment", "route53:AssociateVPCWithHostedZone",
         "route53:ChangeCidrCollection", "route53:CreateKeySigningKey", "route53:EnableHostedZoneDNSSEC", "route53:DisableHostedZoneDNSSEC"], { resources: ["*"] }),
     ];
@@ -117,8 +124,12 @@ export class WebAccessStack extends cdk.Stack {
     });
     const d = (sid: string, actions: string[], resources: string[], conditions?: Record<string, unknown>) =>
       deployer.addToPolicy(new iam.PolicyStatement({ sid, actions, resources, ...(conditions ? { conditions } : {}) }));
-    d("StackThroughServiceRole", ["cloudformation:CreateChangeSet", "cloudformation:DeleteStack", "cloudformation:TagResource"], [stackArn],
+    d("StackThroughServiceRole", ["cloudformation:DeleteStack", "cloudformation:TagResource", "cloudformation:ContinueUpdateRollback", "cloudformation:RollbackStack"], [stackArn],
       { StringEquals: { "cloudformation:RoleArn": cfn.roleArn } });
+    // A change set: only through the service role, and only with a static site's resource types.
+    d("ChangeSetOfSiteResources", ["cloudformation:CreateChangeSet"], [stackArn],
+      { StringEquals: { "cloudformation:RoleArn": cfn.roleArn }, "ForAllValues:StringEquals": { "cloudformation:ResourceTypes": siteTypes } });
+    d("CancelOwnUpdate", ["cloudformation:CancelUpdateStack"], [stackArn]);
     d("StackReview", ["cloudformation:DescribeChangeSet", "cloudformation:ExecuteChangeSet", "cloudformation:DeleteChangeSet", "cloudformation:ListChangeSets",
       "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:DescribeStackResources", "cloudformation:GetTemplate"], [stackArn, changeSets]);
     d("PassOnlyTheServiceRole", ["iam:PassRole"], [cfn.roleArn], { StringEquals: { "iam:PassedToService": "cloudformation.amazonaws.com" } });
@@ -126,6 +137,11 @@ export class WebAccessStack extends cdk.Stack {
     d("SiteObjects", ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:GetObjectVersion", "s3:DeleteObjectVersion"], [`${bucket}/*`]);
     d("SiteCache", ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation", "cloudfront:GetDistribution"], [distributions], tagged);
     for (const s of shared) deployer.addToPolicy(s);
+    // Importing an existing resource into the stack would bring it under this role's control: never.
+    deployer.addToPolicy(new iam.PolicyStatement({ sid: "DenyImports", effect: iam.Effect.DENY, actions: ["cloudformation:CreateChangeSet"], resources: ["*"],
+      conditions: { Null: { "cloudformation:ImportResourceTypes": "false" } } }));
+    deployer.addToPolicy(new iam.PolicyStatement({ sid: "DenyOtherResourceTypes", effect: iam.Effect.DENY, actions: ["cloudformation:CreateChangeSet"], resources: ["*"],
+      conditions: { "ForAnyValue:StringNotEquals": { "cloudformation:ResourceTypes": siteTypes } } }));
     deployer.addToPolicy(new iam.PolicyStatement({ sid: "DenyOtherStacks", effect: iam.Effect.DENY, actions: ["cloudformation:*"], notResources: [stackArn, changeSets] }));
     deployer.addToPolicy(new iam.PolicyStatement({ sid: "DenyIamExceptTheServiceRole", effect: iam.Effect.DENY, actions: ["iam:*"], notResources: [cfn.roleArn] }));
     deployer.addToPolicy(new iam.PolicyStatement({ sid: "DenyDnsAndCertificates", effect: iam.Effect.DENY, actions: ["route53:Change*", "acm:*"], resources: ["*"] }));

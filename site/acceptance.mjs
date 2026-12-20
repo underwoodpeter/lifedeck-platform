@@ -43,7 +43,11 @@ async function run(engine, view) {
       rec(engine, `${view}/${scheme}`, "clicking Security opens /security/", new URL(page.url()).pathname === "/security/");
       const bare = await ctx.request.get(base.replace(/\/$/, "") + "/principles", { maxRedirects: 0 });
       await page.goto(base.replace(/\/$/, "") + "/principles", { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
-      rec(engine, `${view}/${scheme}`, "/principles redirects to /principles/", bare.status() === 301 && bare.headers()["location"] === "/principles/" && new URL(page.url()).pathname === "/principles/");
+      rec(engine, `${view}/${scheme}`, "/principles redirects to /principles/", bare.status() === 301 && bare.headers()["x-function-location"] === "https://lifedeckai.org/principles/" && new URL(page.url()).pathname === "/principles/");
+      const www = await ctx.request.get(base.replace(/\/$/, "") + "/security/", { maxRedirects: 0, headers: { "x-test-host": "www.lifedeckai.org" } });
+      const away = await ctx.request.get(base.replace(/\/$/, "") + "//evil", { maxRedirects: 0 });
+      rec(engine, `${view}/${scheme}`, "www redirects to the primary name; no path redirects off-site", www.status() === 301 && www.headers()["x-function-location"] === "https://lifedeckai.org/security/"
+        && away.status() === 301 && away.headers()["x-function-location"] === "https://lifedeckai.org//evil/");
       const missing = await ctx.request.get(base.replace(/\/$/, "") + "/architecture/");
       await page.goto(base.replace(/\/$/, "") + "/architecture/", { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
       rec(engine, `${view}/${scheme}`, "an unknown page (/architecture/, deferred) is a 404 page", missing.status() === 404 && /Page not found/.test(await page.locator("h1").innerText()));

@@ -6,7 +6,8 @@
 #   aws_guard.py run production-admin -- tools/deploy-site.sh <site> <command>
 # The administrator session is used for one thing: assuming lifedeck-<site>-deployer.
 #
-#   plan              synthesize (offline) and create a change set; prints it. Changes nothing.
+#   plan              from an approved release tag: synthesize (offline) and create a change
+#                     set; prints it. Changes nothing until it is executed.
 #   execute <name>    execute a reviewed change set
 #   upload            publish the site from an approved release tag (site-v* / competition-demo-v*)
 #   delete            empty the bucket (every version) and delete the stack
@@ -38,16 +39,16 @@ exists() { aws cloudformation describe-stacks --stack-name "$STACK" --region $RE
 out() { aws cloudformation describe-stacks --region $REGION --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 case "$CMD" in
   plan)
+    TAG=$(release_tag); echo "planning $STACK from $TAG"
     OUT=$(mktemp -d)
     ( cd "$ROOT/cdk" && LIFEDECK_CONFIG_DIR="${LIFEDECK_CONFIG_DIR:?a private configuration directory}" CDK_OUTDIR="$OUT" CDK_DEFAULT_ACCOUNT="$ACCT" CDK_DEFAULT_REGION=$REGION \
       ./node_modules/.bin/ts-node --prefer-ts-exts bin/tripdeck.ts > /dev/null )
     TPL="$OUT/$STACK.template.json"
-    jq -e '[.Resources[].Type] | all(. as $t | ["AWS::S3::Bucket","AWS::S3::BucketPolicy","AWS::CloudFront::Distribution","AWS::CloudFront::OriginAccessControl",
-      "AWS::CloudFront::ResponseHeadersPolicy","AWS::CloudFront::Function","AWS::CertificateManager::Certificate","AWS::Route53::RecordSet"] | index($t))' "$TPL" > /dev/null \
-      || { echo "refusing: the template has a resource type outside a static site's" >&2; exit 1; }
+    # Only a static site's resource types, tagged, private, read only through OAC; the exact function.
+    node "$ROOT/tools/check-site-templates.mjs" "$OUT" || { echo "refusing: the templates are not as docs/PUBLIC_SITES.md describes" >&2; exit 1; }
     NAME="lifedeck-$SITE-$(date -u +%Y%m%dT%H%M%SZ)"; TYPE=$(exists && echo UPDATE || echo CREATE)
     aws cloudformation create-change-set --region $REGION --stack-name "$STACK" --change-set-name "$NAME" --change-set-type "$TYPE" \
-      --template-body "file://$TPL" --role-arn "$CFN_ROLE" --tags Key=lifedeck:site,Value=$SITE > /dev/null
+      --template-body "file://$TPL" --role-arn "$CFN_ROLE" --tags Key=lifedeck:site,Value=$SITE --description "$TAG" > /dev/null
     aws cloudformation wait change-set-create-complete --region $REGION --stack-name "$STACK" --change-set-name "$NAME" || true
     aws cloudformation describe-change-set --region $REGION --stack-name "$STACK" --change-set-name "$NAME" \
       --query '{Status:Status,Reason:StatusReason,Changes:Changes[].ResourceChange.[Action,ResourceType,LogicalResourceId,Replacement]}' --output json

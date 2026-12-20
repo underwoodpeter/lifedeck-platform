@@ -8,6 +8,8 @@ import * as logs         from "aws-cdk-lib/aws-logs";
 import * as acm          from "aws-cdk-lib/aws-certificatemanager";
 import * as route53      from "aws-cdk-lib/aws-route53";
 import * as targets      from "aws-cdk-lib/aws-route53-targets";
+import * as fs           from "fs";
+import * as path         from "path";
 
 // ── Public demo site ────────────────────────────────────────────────────────
 // Static hosting only for the demo build (app/dist-demo, `vite build --mode
@@ -144,14 +146,8 @@ export class LifeDeckDemoStack extends cdk.Stack {
     const fn = (o.directoryIndexes || o.redirectToPrimary) ? new cloudfront.Function(this, "ViewerRequest", {
       functionName: `lifedeck-${site}-viewer-request`,
       runtime: cloudfront.FunctionRuntime.JS_2_0,
-      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
-  var r = event.request, host = r.headers.host ? r.headers.host.value : "";
-  var redirect = function (to) { return { statusCode: 301, statusDescription: "Moved Permanently", headers: { location: { value: to } } }; };
-  ${o.redirectToPrimary ? `if (host !== ${JSON.stringify(o.domainNames[0])}) return redirect("https://${o.domainNames[0]}" + r.uri);` : ""}
-  ${o.directoryIndexes ? `if (r.uri.endsWith("/")) r.uri += "index.html";
-  else if (r.uri.lastIndexOf(".") < r.uri.lastIndexOf("/")) return redirect(r.uri + "/");` : ""}
-  return r;
-}`),
+      code: cloudfront.FunctionCode.fromInline(fs.readFileSync(path.join(__dirname, "site-viewer-request.js"), "utf8")
+        .replace("__PRIMARY__", o.domainNames[0]).replace("__REDIRECT__", String(!!o.redirectToPrimary)).replace("__INDEXES__", String(!!o.directoryIndexes))),
     }) : undefined;
     const distribution = new cloudfront.Distribution(this, "Distribution", {
       comment: `LifeDeck ${site}`,

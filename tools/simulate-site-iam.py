@@ -79,9 +79,21 @@ for site, own in SITES.items():
         D("domain registration", "route53domains:UpdateDomainNameservers", "*")
         D("IAM: create role", "iam:CreateRole", f"arn:aws:iam::{acct}:role/anything"); D("IAM: change own policy", "iam:PutRolePolicy", f"arn:aws:iam::{acct}:role/{role}")
         D("assume another role", "sts:AssumeRole", f"arn:aws:iam::{acct}:role/SomeOtherRole")
+        D("move a domain name from another distribution", "cloudfront:AssociateAlias", dist("EOWN"), tagged)
         D("KMS", "kms:Decrypt", f"arn:aws:kms:{region}:{acct}:key/x"); D("SSM parameter", "ssm:GetParameter", f"arn:aws:ssm:{region}:{acct}:parameter/x")
     A = lambda role, label, action, res, c=None, want="allowed": cases.append((role, label, action, res, c or [], want))
-    A(dep, "own stack: change set through the service role", "cloudformation:CreateChangeSet", own_stack, svc)
+    site_types = ["AWS::S3::Bucket", "AWS::S3::BucketPolicy", "AWS::CloudFront::Distribution", "AWS::CloudFront::OriginAccessControl",
+                  "AWS::CloudFront::ResponseHeadersPolicy", "AWS::CertificateManager::Certificate", "AWS::Route53::RecordSet"]
+    types = lambda t: [ctx("cloudformation:ResourceTypes", t, "stringList")]
+    A(dep, "own stack: change set through the service role", "cloudformation:CreateChangeSet", own_stack, svc + types(site_types))
+    A(dep, "own stack: change set with a Lambda function in it", "cloudformation:CreateChangeSet", own_stack, svc + types(site_types + ["AWS::Lambda::Function"]), "denied")
+    A(dep, "own stack: change set with an IAM role in it", "cloudformation:CreateChangeSet", own_stack, svc + types(["AWS::IAM::Role"]), "denied")
+    A(dep, "own stack: change set with a nested stack in it", "cloudformation:CreateChangeSet", own_stack, svc + types(["AWS::CloudFormation::Stack"]), "denied")
+    A(dep, "own stack: change set importing an existing distribution", "cloudformation:CreateChangeSet", own_stack,
+      svc + types(site_types) + [ctx("cloudformation:ImportResourceTypes", ["AWS::CloudFront::Distribution"], "stringList")], "denied")
+    A(dep, "own stack: roll back a failed update", "cloudformation:ContinueUpdateRollback", own_stack, svc)
+    A(dep, "own stack: cancel an update", "cloudformation:CancelUpdateStack", own_stack)
+    A(dep, "own stack: delete through the service role", "cloudformation:DeleteStack", own_stack, svc)
     A(dep, "own stack: change set WITHOUT the service role", "cloudformation:CreateChangeSet", own_stack, [], "denied")
     A(dep, "own stack: execute", "cloudformation:ExecuteChangeSet", own_stack)
     A(dep, "pass the service role to CloudFormation", "iam:PassRole", cfn_role, svc)
@@ -94,7 +106,16 @@ for site, own in SITES.items():
     A(cfn, "create a distribution tagged for the other site", "cloudfront:CreateDistributionWithTags", dist("*"), [ctx("aws:RequestTag/lifedeck:site", other_site)], "denied")
     A(cfn, "request own tagged certificate", "acm:RequestCertificate", "*", [ctx("aws:RequestTag/lifedeck:site", site)])
     A(cfn, "own alias records (A/AAAA)", "route53:ChangeResourceRecordSets", zarn(zone), dns(own, ["A", "AAAA"]))
-    A(cfn, "own certificate validation (CNAME)", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_abc123.{own[0]}"], ["CNAME"]))
+    h = "0123456789abcdef" * 2                    # ACM's validation names: _<32 hex characters>.<name>
+    for n in own: A(cfn, f"own certificate validation (CNAME) for {n.split('.')[0] if n != domain else 'the apex'}", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_{h}.{n}"], ["CNAME"]))
+    for n in SITES[other_site]: A(cfn, "the other site's certificate validation", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_{h}.{n}"], ["CNAME"]), "denied")
+    A(cfn, "an underscore name that isn't ACM's (_dmarc)", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_dmarc.{own[0]}"], ["CNAME"]), "denied")
+    A(cfn, "move a domain name between distributions", "cloudfront:AssociateAlias", dist("EOWN"), tagged, "denied")
+    # Residuals, shown as they are: these can't be told apart by IAM. They are reached only through
+    # CloudFormation acting on this stack's own resources (no imports, no other stacks).
+    A(cfn, "RESIDUAL own bucket policy (no account-wide Block Public Access; the template check limits the policy)", "s3:PutBucketPolicy", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
+    A(cfn, "RESIDUAL a response-headers policy (untaggable): update", "cloudfront:UpdateResponseHeadersPolicy", f"arn:aws:cloudfront::{acct}:response-headers-policy/x")
+    A(cfn, "RESIDUAL an origin access control (untaggable): update", "cloudfront:UpdateOriginAccessControl", f"arn:aws:cloudfront::{acct}:origin-access-control/x")
     A(cfn, "the other site's names", "route53:ChangeResourceRecordSets", zarn(zone), dns(SITES[other_site], ["A"]), "denied")
     A(cfn, "own name, but an MX record", "route53:ChangeResourceRecordSets", zarn(zone), dns([own[0]], ["MX"]), "denied")
     A(cfn, "own name, but a TXT record", "route53:ChangeResourceRecordSets", zarn(zone), dns([own[0]], ["TXT"]), "denied")
