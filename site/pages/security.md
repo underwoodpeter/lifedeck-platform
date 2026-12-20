@@ -1,0 +1,50 @@
+---
+title: Security and privacy model
+description: How LifeDeck controls data, access, AI and automation, and the known limitations of the current release.
+path: /security/
+---
+# Security and privacy model
+
+This page describes the public release, **v0.1.0**. It says what LifeDeck does today, including its known limitations. Where a later release changes something, that is said too.
+
+## Your account, your data
+
+- **Self-hosted, one owner per instance.** Every LifeDeck instance is deployed into its owner's own AWS account. There is no LifeDeck service, no central database and no vendor with access to your instance.
+- **Data, compute and keys stay in your account.** Records live in your DynamoDB tables, files in your S3 buckets, and the AI runs through Amazon Bedrock in the same account.
+- **Your configuration stays out of the code.** Anything specific to you, such as your own finance rules, lives in private configuration, never in the source repository.
+
+## Signing in and access
+
+- **Sign-in** uses Amazon Cognito in your account. API Gateway checks the token on every request, and the user is always taken from the token, never from the request.
+- **New accounts get nothing.** Anyone who can reach an instance can create an account, but until the owner shares with it, it sees only an "access pending" screen, and the API refuses everything else.
+- **Guests in v0.1.0 can read everything.** A guest the owner shares with can read all of the owner's records (events, travelers, documents, visas), but can't change them. Administrative features, AI models and home features stay owner-only. **This is a known limitation.** The next release replaces it with a guest view built from allowlists, which shows only record types and fields that are explicitly listed, plus purpose-specific disclosure for health information. That release is in independent security review and isn't published yet.
+- **Calendar link.** The optional calendar subscription URL contains a random 192-bit token, and anyone who has the URL can read the feed. Treat it like a password. Regenerating it revokes the old link.
+
+## AI and automation
+
+- **Model independence.** Every AI call goes through one model-neutral layer (Bedrock's Converse API). The owner chooses which model handles which task, in settings, and can compare a candidate model in shadow before trusting it.
+- **Minimum necessary disclosure.** Hardware identifiers in text sent to a model are masked, and secrets such as passwords and access codes are removed; originals are restored only in the answer shown to the owner. The same masking applies to what the API returns: identifiers are shown as their last four characters and secrets not at all, unless the owner asks to reveal them.
+- **AI proposes; you decide.** Items extracted from email wait in an Inbox for the owner's approval. Learning comes only from the owner's explicit decisions, never from the system's own automated actions. Governed automation exists only in shadow mode in this release: it records what it would have done, and does nothing.
+- **Every decision is journaled.** Inbox decisions are recorded with who made them, on what authority and with what command, so they can be explained and reviewed.
+
+## Integrity, recovery and erasure
+
+- **Records can't be silently lost or overwritten.** Every change goes through one versioned writer: a unique revision per write, conditional updates, and deletion markers that stop a stale device from bringing a deleted record back.
+- **Backups** use point-in-time recovery (35 days) and weekly exports kept in your account.
+- **Erasure is real.** Content in the knowledge graph is sealed under per-record keys. Erasing a record destroys its key (crypto-shredding), so a restored backup can't bring it back. Two independent recovery keys protect against losing access.
+- **Deleting the stack doesn't delete your data.** The tables, the files bucket and the user pool are retained if the infrastructure is removed; deleting them is a deliberate, separate step.
+
+## The release process
+
+- **Public code carries no personal data.** Every public release is produced by a release tool that scans the code for personal values and secrets, builds and tests the copy on synthetic data alone, and refuses on any finding.
+- **Continuous integration has no AWS credentials** and no production configuration. Every test suite runs on synthetic data.
+- **Releases are versioned tags,** each with a manifest of the storage formats it reads and writes and the oldest release it can roll back to.
+
+## This website and the demo
+
+- **No cookies, no analytics, no tracking.** This site sets no cookies, runs no scripts, loads nothing from any other domain (no external fonts), and keeps no access logs.
+- **The demo runs entirely in your browser.** [demo.lifedeckai.org](https://demo.lifedeckai.org/) holds synthetic data only, keeps your changes in your browser's own storage, and makes no sign-in, backend or AI request. It is separate from this site, with its own storage, and has no access to any real LifeDeck data.
+
+## Reporting a vulnerability
+
+Please don't post details of a vulnerability in a public issue. Open an issue on [the lifedeck-platform repository](https://github.com/underwoodpeter/lifedeck-platform/issues) asking for a private contact, and the details can be shared privately from there.

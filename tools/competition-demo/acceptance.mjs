@@ -21,9 +21,15 @@ async function session(browser, view) {
   const page = await ctx.newPage();
   const requests = [];
   page.on("request", r => requests.push(r.url()));
-  const errors = [];
+  const errors = [], csp = [];
   page.on("pageerror", e => errors.push(e.message));
-  return { ctx, page, requests, errors };
+  // Content Security Policy refusals (when served with the deployed headers); Playwright's own
+  // screenshots inject a style element, so messages while one is taken are not the page's.
+  const s = { ctx, page, requests, errors, csp, shooting: false };
+  page.on("console", m => { if (!s.shooting && /Content Security Policy|Refused to/i.test(m.text())) csp.push(m.text().slice(0, 160)); });
+  const shot = page.screenshot.bind(page);
+  page.screenshot = async o => { s.shooting = true; try { return await shot(o); } finally { await page.waitForTimeout(200); s.shooting = false; } };
+  return s;
 }
 const ready = async page => { await page.waitForSelector("[data-competition-banner]", { timeout: 20000 }); await page.waitForTimeout(1200); };
 const store = page => page.evaluate(() => JSON.parse(localStorage.getItem("lifedeck_competition_v1") || "null"));
@@ -150,6 +156,7 @@ async function run(engineName, view) {
     rec(engineName, view, "no AI, sign-in or backend host contacted", forbidden.length === 0, { forbidden });
     rec(engineName, view, "only same-origin requests", external.length === 0, { external });
     rec(engineName, view, "no page errors", s.errors.length === 0, s.errors.length ? { errors: s.errors.slice(0, 3) } : null);
+    rec(engineName, view, "no Content Security Policy violations", s.csp.length === 0, s.csp.length ? { csp: s.csp.slice(0, 3) } : null);
     await s.ctx.close();
 
     // 7. Returning visitor: an older stored dataset is kept, never overwritten; the general demo's key untouched.
