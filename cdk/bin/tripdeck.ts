@@ -25,3 +25,8 @@ if (config.v2) new TripdeckStack(app, "TripdeckStackV2", { env, suffix: "v2", ..
 
 // ── Public demo (static, sample data only) ───────────────────────────────────
 new LifeDeckDemoStack(app, "LifeDeckDemoStack", { env });
+
+// ── OpenClaw Challenge demo (static, the recovered synthetic household) ──────
+// A second, independent copy: its own bucket, distribution, logs and stack.
+new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { env, site: "competition-demo",
+  description: "LifeDeck OpenClaw Challenge demo: static site, synthetic data, browser only" });

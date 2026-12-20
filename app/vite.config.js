@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { execSync } from 'node:child_process'
 
 // `vite build --mode demo` builds the public demo: the same app, with api.js
 // and auth.js swapped for src/demo/ versions that run on sample data in the
@@ -24,6 +25,52 @@ const demoSwap = {
   },
 }
 
+// `vite build --mode competition` builds the OpenClaw Challenge demo the same way, from
+// src/demo/competition/ (the recovered competition household, storage keys of its own).
+// Output goes to dist-competition/. The general demo (--mode demo) is unchanged.
+const COMPETITION_SWAPS = { './api': 'src/demo/competition/api.js', './auth': 'src/demo/competition/auth.js', '../api': 'src/demo/competition/api.js', '../auth': 'src/demo/competition/auth.js' }
+const competitionSwap = {
+  name: 'lifedeck-competition-swap',
+  enforce: 'pre',
+  resolveId(source, importer) {
+    if (!COMPETITION_SWAPS[source] || !importer || importer.includes('/src/demo/')) return null
+    return fileURLToPath(new URL(COMPETITION_SWAPS[source], import.meta.url))
+  },
+  // The findings panel opens records with the app's own navigation: this build adds
+  // one listener to App.jsx (the search jump to the record's day, then the record).
+  // App.jsx itself is unchanged, so no other build contains it.
+  transform(code, id) {
+    if (!id.endsWith('/src/App.jsx')) return null
+    const anchor = 'const openFlag=(obj,m)=>{setEditing(obj);setFocusField(m.field);};'
+    if (!code.includes(anchor)) throw new Error('competition demo: App.jsx navigation anchor not found')
+    return code.replace(anchor, `${anchor}
+  useEffect(()=>{
+    const onOpen=e=>{
+      const {tab:t,id}=e.detail||{}; const ev=id&&data?.events?.find(x=>x.id===id);
+      if(ev&&t==="dashboard") handleSearchJump(ev); else if(t) setTab(t);
+      if(ev) openEdit(ev);
+    };
+    window.addEventListener("lifedeck-demo:open",onOpen);
+    return ()=>window.removeEventListener("lifedeck-demo:open",onOpen);
+  });`)
+  },
+  transformIndexHtml(html) {
+    const desc = 'The synthetic household from the OpenClaw Challenge video, in LifeDeck\'s real interface. Browser only: no sign-in, backend or AI call.'
+    return html.replace(/<title>[^<]*<\/title>/, `<title>LifeDeck · OpenClaw Challenge Demo</title>
+    <meta name="description" content="${desc}">
+    <meta property="og:title" content="LifeDeck · OpenClaw Challenge Demo">
+    <meta property="og:description" content="${desc}">`)
+  },
+}
+// The commit the competition page was built from (shown in its banner), and whether
+// the checkout had changes: dirty builds say so.
+const competitionBuild = () => {
+  try {
+    const rev = execSync('git rev-parse --short=12 HEAD', { encoding: 'utf8' }).trim()
+    return execSync('git status --porcelain', { encoding: 'utf8' }).trim() ? `${rev}-dirty` : rev
+  } catch { return 'unknown' }
+}
+
 // precache.json: every file the build wrote (the lazy tabs' chunks too), so
 // the service worker (public/sw.js) can save the whole app for offline use,
 // not just the files this phone happened to load since the last deploy.
@@ -41,18 +88,19 @@ const envDir = process.env.LIFEDECK_CONFIG_DIR ? path.join(path.resolve(process.
 
 export default defineConfig(({ mode }) => ({
   envDir,
-  plugins: mode === 'demo' ? [demoSwap, react()] : [react(), precacheList],
+  plugins: mode === 'demo' ? [demoSwap, react()] : mode === 'competition' ? [competitionSwap, react()] : [react(), precacheList],
   define: {
     global: 'globalThis',
     // The demo never carries a LifeDeck deployment's address or sign-in ids,
     // whatever app/.env holds: nothing in it can reach a real API or user pool.
-    ...(mode === 'demo' ? {
+    ...(mode === 'demo' || mode === 'competition' ? {
       'import.meta.env.VITE_API_URL': '""',
       'import.meta.env.VITE_USER_POOL_ID': '""',
       'import.meta.env.VITE_USER_POOL_CLIENT_ID': '""',
       'import.meta.env.VITE_CITY_STATES': '""',
     } : {}),
+    ...(mode === 'competition' ? { 'import.meta.env.VITE_COMPETITION_BUILD': JSON.stringify(competitionBuild()) } : {}),
   },
-  build: mode === 'demo' ? { outDir: 'dist-demo' } : undefined,
+  build: mode === 'demo' ? { outDir: 'dist-demo' } : mode === 'competition' ? { outDir: 'dist-competition' } : undefined,
 
 }))
