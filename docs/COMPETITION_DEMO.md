@@ -48,6 +48,13 @@ cd app && npx vite build --mode competition && npx vite preview --mode competiti
 PLAYWRIGHT=<path> node tools/competition-demo/acceptance.mjs http://127.0.0.1:4180/ <screenshots>
 ```
 
+Under the deployed headers, serve the build with `tools/static-serve.mjs app/dist-competition <port> <cdk.out>/LifeDeckCompetitionDemoStack.template.json` instead of `vite preview` (use a port above 8000; browsers refuse some lower ones).
+
+**Results before deployment (local, with the deployed headers):**
+- **Chromium and WebKit:** 96 of 96, with every deployed header.
+- **Firefox:** 24 of 24, but with `Cross-Origin-Opener-Policy` **omitted** (`OMIT_HEADERS=Cross-Origin-Opener-Policy`). Playwright's Firefox driver hangs on a page reload when that header is present; with the header removed, the same reload completed in 153 ms. This is a limitation of the test driver, not a known Firefox problem, and the header stays in the deployed policy.
+- **Not yet verified:** the demo in real Firefox **with** `Cross-Origin-Opener-Policy`. That is part of live acceptance (see [PUBLIC_SITES.md](PUBLIC_SITES.md)). If real Firefox misbehaves, the fix is a reviewed change to the response-headers policy, not a workaround in the app.
+
 ## Hosting
 The demo is served at `demo.lifedeckai.org` by its own isolated stack, `LifeDeckCompetitionDemoStack`, which is separate from the website and from LifeDeck production. Its infrastructure, deployment roles, procedures and evidence are in [PUBLIC_SITES.md](PUBLIC_SITES.md). Its browser storage is its own origin's, apart from the website's.
 

@@ -2,12 +2,14 @@
 
 Two static sites, each in its own isolated stack, sharing an AWS account with LifeDeck production but with no access to it:
 
-| Site | Source | Stack | Served at |
-|---|---|---|---|
-| Website | `site/` (`node site/build.mjs`) | `LifeDeckWebsiteStack` | `lifedeckai.org` (`www.` redirects to it) |
-| OpenClaw Challenge demo | `app/` (`vite build --mode competition`) | `LifeDeckCompetitionDemoStack` | `demo.lifedeckai.org` |
+| Site | Source | Stack | Served at | Release tag |
+|---|---|---|---|---|
+| Website | `site/` (`node site/build.mjs`) | `LifeDeckWebsiteStack` | `lifedeckai.org` (`www.` redirects to it) | `site-vX.Y.Z` |
+| OpenClaw Challenge demo | `app/` (`vite build --mode competition`) | `LifeDeckCompetitionDemoStack` | `demo.lifedeckai.org` | `competition-demo-vN` |
 
-Both are created only when the private configuration has a `web` section (domain, hosted zone, administrator role, budget email), so nothing account-specific is in the code.
+Both are created only when the private configuration has a `web` section (domain, hosted zone, administrator role, budget email), so nothing account-specific is in the code. A third stack, `LifeDeckWebAccessStack`, holds the deployment roles and the budget.
+
+Each site is built, planned, deployed, updated, rolled back and deleted on its own: its own release tags, its own stack, bucket, distribution, certificate and DNS names, and its own deployment roles. Neither site's stack refers to the other or to any LifeDeck production resource.
 
 ## The website
 - **Pages:** Markdown in `site/pages/`, articles in `site/articles/`, showcases in `site/showcases/` (see its README). A small dependency-free renderer escapes everything and renders only safe links.
@@ -16,26 +18,27 @@ Both are created only when the private configuration has a `web` section (domain
   - no scripts, cookies, analytics or tracking;
   - no external fonts or other third-party resources (system fonts, one stylesheet, one icon);
   - `<meta name="referrer" content="no-referrer">`;
-  - no access logs.
+  - no access logs. Operation is watched only through CloudFront's default aggregate metrics (request counts, bytes, error rates) and the budget, none of which records an individual visitor.
 - **Versioning:** `site/site.json` holds the version. A release is an annotated `site-vX.Y.Z` tag, and only a tag is published.
-- **Checks:** `node --test site/test_site.mjs` covers:
-  - the renderer's safety and built links;
-  - no active or third-party content;
-  - the positioning statements and the security page's stated limitations;
-  - the disclosure patterns;
-  - frozen records.
-
-  `site/acceptance.mjs` runs in browsers against `tools/static-serve.mjs`, which serves with the synthesized stack's exact headers and request rules.
+- **Checks:**
+  - `node --test site/test_site.mjs`: the renderer's safety and built links; no active or third-party content; the positioning statements and the security page's stated limitations and reporting route; the disclosure patterns; frozen records.
+  - `node --test site/test_viewer_request.mjs`: the CloudFront Function (below).
+  - `node tools/check-site-templates.mjs <cdk.out>`: the synthesized stacks hold only what this page describes.
+  - `site/acceptance.mjs` runs in browsers against `tools/static-serve.mjs`, which serves with the synthesized stack's exact headers and runs the template's own CloudFront Function on every request.
 
 ## Infrastructure (each site)
-- **Bucket:** one private, versioned S3 bucket with a fixed, account-scoped name; noncurrent versions are kept 90 days.
+- **Bucket:** one private, versioned S3 bucket with a fixed, account-scoped name; all four Block Public Access settings on; noncurrent versions are kept 90 days. Its policy allows one thing: CloudFront reading objects, for its own distribution only (`AWS:SourceArn`).
 - **CloudFront:**
-  - origin access control;
+  - origin access control, read-only (`s3:GetObject`);
   - HTTPS only (TLS 1.2+), the cheapest price class;
   - a response-headers policy: Content Security Policy, HSTS (a year, subdomains), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `Cross-Origin-Opener-Policy: same-origin`.
 - **Certificate and DNS:** an ACM certificate validated through DNS in the existing hosted zone, and A/AAAA alias records for the site's own names.
-- **Website only:** a CloudFront Function serves directory indexes (`/page/` → `/page/index.html`, `/page` → `/page/`) and redirects `www.` to the apex. Unknown pages get a real 404 page.
-- **Not in either stack:** an IAM role, a Lambda, CDK bootstrap parameters or access logs. Everything that takes tags is tagged `lifedeck:site=<site>`.
+- **Website only:** a CloudFront Function (`cdk/lib/site-viewer-request.js`, the template must hold exactly that file) does two things and nothing else:
+  1. a request for any other host name (`www.`, the distribution's own `*.cloudfront.net` name) gets a 301 to the same path on the primary name;
+  2. directory indexes: `/page/` is served from `/page/index.html`, and `/page` gets a 301 to `/page/`.
+
+  Every redirect is absolute (`https://<primary>/…`), so no path, such as `//other.example` or `/\other.example`, can become a redirect to another site. Query strings are dropped; the website uses none. Unknown pages get a real 404 page.
+- **Not in either stack:** an IAM role, a Lambda, a custom resource, CDK bootstrap parameters or metadata, or access logs. Every resource that takes tags is tagged `lifedeck:site=<site>`.
 
 **CSP:**
 - **Website:** `default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
@@ -44,42 +47,69 @@ Both are created only when the private configuration has a `web` section (domain
 ## Deployment permissions (`LifeDeckWebAccessStack`)
 The sites are never deployed through the CDK bootstrap roles, whose execution role has AdministratorAccess. Each site has two roles:
 - **`lifedeck-<site>-deployer`:** assumed by the administrator role, for one hour at most. It may:
-  - create and execute change sets on its own stack only, and only with its service role;
+  - create change sets on its own stack only, only with its service role, and only holding a static site's resource types (S3 bucket and bucket policy, CloudFront distribution, origin access control, response-headers policy, the website's function, ACM certificate, Route 53 record set);
+  - execute, roll back, cancel and delete its own stack (deletion through its service role);
   - pass that one role, to CloudFormation only;
   - read and write its own bucket's objects;
   - invalidate its own tagged distribution.
 
-  It may change no DNS and no certificate itself.
+  It may change no DNS and no certificate itself, and it may never import an existing resource into its stack.
 - **`lifedeck-<site>-cfn`:** CloudFormation's service role for that stack. It may:
   - create and change its own bucket (by name);
   - create and change distributions and certificates tagged for its own site;
   - manage its named CloudFront Function, origin access controls and response-headers policies (which can't carry tags);
-  - write DNS records in the one hosted zone, limited to its own names and to A, AAAA and validation CNAMEs.
+  - write DNS records in the one hosted zone, limited to its own names (`A`, `AAAA`) and ACM's validation records for them (`CNAME`, `_<32 characters>.<own name>`).
 - **Explicit denies, on both roles:**
   - every other bucket, stack, distribution, certificate and hosted zone, including the other site's;
-  - hosted-zone creation and deletion, and domain changes;
+  - moving a domain name between distributions (`cloudfront:AssociateAlias`);
+  - hosted-zone creation and deletion, DNSSEC and domain changes;
   - IAM (the deployer may only pass its one role);
   - DynamoDB, Lambda, Cognito, Bedrock, API Gateway, KMS, SSM, Secrets Manager, EventBridge, EC2, CloudWatch Logs;
   - assuming any role.
-- **Budget:** one monthly budget, `lifedeck-public-sites`, on both sites' tags. It emails the owner at 50 % actual and 100 % forecast. Activate `lifedeck:site` as a cost allocation tag once the first deployment has created tagged resources.
+- **Budget:** one monthly budget, `lifedeck-public-sites`, on both sites' tags. It emails the owner at 50 % actual and 100 % forecast. Activate `lifedeck:site` as a cost allocation tag once the first deployment has created tagged resources; until then the budget can't see the sites' costs.
+
+**What IAM alone can't tell apart (residuals):**
+- **Untaggable CloudFront parts.** Origin access controls and response-headers policies carry no tags and are named by generated ids, so the service role may change any of them in the account. It is used only by CloudFormation for its own stack. CloudFormation acts only on that stack's resources, and the deployer can't import an existing resource or create another stack.
+- **The site's own bucket policy.** The service role may change its own bucket's policy and public-access settings, and the account has no account-wide Block Public Access. Only a deliberately changed template could make the bucket public, and the template check refuses a policy that allows more than CloudFront reading objects.
+- **First deployment.** CloudFront and ACM may need a read permission at creation that the simulator can't reveal. A missing permission fails the change set, and CloudFormation rolls back. Any addition is reviewed like any other change.
 
 **Evidence:**
-- `cdk diff --method=template` of the three stacks shows additions only.
-- `tools/simulate-site-iam.py` runs IAM's policy simulator over the synthesized policies against the account's real LifeDeck resources and hosted zones. Every production resource is denied; only each site's own resources are allowed.
+- `cdk diff --method=template` of the three stacks shows additions only (never the default change-set method, which creates placeholder stacks).
+- `tools/simulate-site-iam.py` runs IAM's policy simulator over the synthesized policies against the account's real LifeDeck resources and hosted zones. Every production resource is denied; only each site's own resources are allowed. The residuals above are included as cases, shown as allowed.
+- `tools/check-site-templates.mjs` checks the synthesized templates.
 
-## Deploy, roll back, delete (each step needs the owner's approval)
+## Deploy, update, roll back, delete (each step needs the owner's approval)
 ```
 G="python3 <lifedeck-private>/tools/aws-guard/aws_guard.py run production-admin --"
 export LIFEDECK_CONFIG_DIR=<private configuration with "web">
-# once, by the administrator: the roles and the budget (IAM)
-$G aws cloudformation deploy --stack-name LifeDeckWebAccessStack --template-file <cdk.out>/LifeDeckWebAccessStack.template.json --capabilities CAPABILITY_NAMED_IAM
-# each site, as its deployer
-$G tools/deploy-site.sh <website|competition-demo> plan             # change set, printed; nothing changes
-$G tools/deploy-site.sh <website|competition-demo> execute <name>   # after review
-$G tools/deploy-site.sh <website|competition-demo> upload           # only from an annotated site-v* / competition-demo-v* tag
 ```
+
+**1. Access stack (IAM roles and the budget), by the administrator, once:**
+```
+$G aws cloudformation create-change-set --stack-name LifeDeckWebAccessStack --change-set-name lifedeck-web-access-<UTC time> \
+  --change-set-type CREATE --template-body file://<cdk.out>/LifeDeckWebAccessStack.template.json --capabilities CAPABILITY_NAMED_IAM
+$G aws cloudformation describe-change-set --stack-name LifeDeckWebAccessStack --change-set-name <name>   # review: 4 roles, 4 policies, 1 budget
+$G aws cloudformation execute-change-set --stack-name LifeDeckWebAccessStack --change-set-name <name>
+```
+- **Update:** the same, with `--change-set-type UPDATE`.
+- **Roll back:** CloudFormation rolls back a failed change set by itself. For an earlier policy, plan and execute the earlier template.
+- **Delete:** only after both site stacks are deleted, because each site's stack needs its service role to be deleted: `$G aws cloudformation delete-stack --stack-name LifeDeckWebAccessStack`.
+
+**2. Each site, as its deployer, from a checkout of its release tag:**
+```
+$G tools/deploy-site.sh <website|competition-demo> plan             # change set from the tag, printed; nothing changes
+$G tools/deploy-site.sh <website|competition-demo> execute <name>   # after review
+$G tools/deploy-site.sh <website|competition-demo> upload           # build from the tag, publish, invalidate
+```
+- `plan` and `upload` refuse anything but a clean checkout at an annotated `site-v*` or `competition-demo-v*` tag, and `plan` refuses a template with any other resource type.
 - **Roll back content:** check out the previous release tag and `upload`. Bucket versions also keep 90 days of history.
 - **Roll back infrastructure:** CloudFormation rolls back a failed change set by itself. For an earlier template, `plan` and `execute` from an earlier tag.
-- **Delete:** `deploy-site.sh <site> delete` empties the bucket (every version) and deletes the stack through its service role. Deleting `LifeDeckWebAccessStack` afterwards is the administrator's.
+- **Delete:** `deploy-site.sh <site> delete` empties the bucket (every version) and deletes the stack through its service role, including its certificate and DNS records.
 
 Neither site touches the general demo or LifeDeck production.
+
+## Live acceptance (after each first deployment)
+- **Headers:** with `curl -sI`, the response-headers policy is exactly what the template says.
+- **Redirects (website):** `http://` goes to `https://`; `www.` goes to the apex; `/principles` goes to `/principles/`; `//other.example` stays on the site.
+- **Privacy:** in each browser, no cookies or storage and no request to any other host.
+- **Real Firefox, the demo:** load, reload and navigate the demo with every deployed header, including `Cross-Origin-Opener-Policy`. Local tests ran Firefox without that header (see `docs/COMPETITION_DEMO.md`), so this is the first check with it.

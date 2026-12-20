@@ -74,7 +74,9 @@ test("the security page states the release it describes and its known limitation
   assert.match(s, /known limitation/);
   assert.match(s, /calendar subscription URL/);
   assert.match(s, /No cookies, no analytics, no tracking/);
-  assert.ok(!/security advisor/i.test(s), "no claim of a reporting feature that isn't enabled");
+  // Private vulnerability reporting is enabled on the repository (2026-12-20); the page sends reports there, never to a public issue.
+  assert.match(s, /github\.com\/underwoodpeter\/lifedeck-platform\/security\/advisories\/new/);
+  assert.ok(!/asking for a private contact/.test(s), "no public-issue route for vulnerability details");
 });
 
 test("no personal or infrastructure details are disclosed", () => {
