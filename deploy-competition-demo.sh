@@ -29,6 +29,7 @@ URL="$(out DemoUrl)"
 echo "📦 Building the competition demo from $COMMIT..."
 cd "$APP_DIR"
 rm -rf dist-competition
+"$ROOT/tools/competition-demo/fetch-jspdf.sh"     # pinned by SHA-256; the build refuses anything else
 npx vite build --mode competition
 node -e '
 const fs = require("fs"), crypto = require("crypto"), path = require("path");

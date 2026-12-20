@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 const require = createRequire(import.meta.url);
+const { OWNER } = await import("../../app/src/demo/competition/dataset.js");
 const pw = require(process.env.PLAYWRIGHT || "playwright");
 const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
@@ -114,7 +115,35 @@ async function run(engineName, view) {
     await s.page.getByRole("button", { name: "Owner view" }).click(); await ready(s.page);
     rec(engineName, view, "back to the owner view", !/Guest view \(illustrative\)/.test(await s.page.locator("body").innerText()));
 
-    // 6. Network: same-origin except the shared app's font stylesheet; no AI, sign-in or backend host.
+    // 5b. Masking as the server did it: the two Wi-Fi passwords masked, the stored originals kept.
+    await s.page.evaluate(() => window.dispatchEvent(new CustomEvent("lifedeck-demo:open", { detail: { id: "e_ht1" } }))); await s.page.waitForTimeout(700);
+    const ui = await s.page.$$eval("input,textarea", els => els.map(e => e.value));
+    const showBtn = s.page.getByRole("button", { name: /^Show$/ }).first();
+    let revealed = null;
+    if (await showBtn.count()) { await showBtn.click(); await s.page.waitForTimeout(500); revealed = await s.page.locator("body").innerText(); }
+    await closeEditor(s.page);
+    const st5 = await store(s.page);
+    const original = OWNER.data.events.find(e => e.id === "e_ht1").wifiPassword;   // the shipped, unmasked record
+    rec(engineName, view, "owner view masks protected values as the server did; stored originals unchanged",
+      !original.includes("•") && (!st5 || st5.data.events.find(e => e.id === "e_ht1").wifiPassword === original) && !ui.includes(original) && (ui.includes("••••••") || /••••••/.test(await s.page.locator("body").innerText()) || revealed !== null),
+      { maskedShown: ui.includes("••••••"), showButton: revealed !== null, revealWorks: revealed ? revealed.includes(original) : null });
+
+    // 5b'. Saving a record that holds a masked value keeps the stored original (masking.restore).
+    await s.page.evaluate(() => window.dispatchEvent(new CustomEvent("lifedeck-demo:open", { detail: { id: "e_ht1" } }))); await s.page.waitForTimeout(700);
+    const hotelName = await inputWith(s.page, "Sample Garden Hotel Tokyo");
+    if (hotelName) { await hotelName.fill("Sample Garden Hotel Tokyo (edited)"); await s.page.getByRole("button", { name: "Save", exact: true }).last().click(); await s.page.waitForTimeout(800); }
+    const st6 = await store(s.page), ht1 = st6?.data.events.find(e => e.id === "e_ht1");
+    rec(engineName, view, "saving over a masked value keeps the stored original", !!hotelName && ht1?.venueName === "Sample Garden Hotel Tokyo (edited)" && ht1?.wifiPassword === original,
+      { saved: !!hotelName, wifiKept: ht1 ? ht1.wifiPassword === original : null });
+    await s.page.getByRole("button", { name: "Reset demo data" }).click(); await ready(s.page);
+
+    // 5c. PDF export (jsPDF) is served from this site.
+    const menu = s.page.locator("button", { hasText: /^⋯$/ }).or(s.page.getByRole("button", { name: /^[A-Z]$/ })).first();
+    await menu.click(); await s.page.waitForTimeout(300);
+    const [dl] = await Promise.all([s.page.waitForEvent("download", { timeout: 20000 }).catch(() => null), s.page.getByText("Document Wallet PDF").first().click()]);
+    rec(engineName, view, "PDF export works without a third-party request", !!dl && (await dl.suggestedFilename()).endsWith(".pdf"), { file: dl ? await dl.suggestedFilename() : null });
+
+    // 6. Network: same-origin only; no AI, sign-in or backend host.
     const hosts = [...new Set(s.requests.map(u => { try { return new URL(u).host; } catch { return u.slice(0, 20); } }))];
     const external = hosts.filter(h => h !== new URL(base).host && !h.startsWith("data") && !h.startsWith("blob"));
     const forbidden = s.requests.filter(u => FORBIDDEN_HOST.test(u));

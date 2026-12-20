@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 dist-demo
 dist-competition
+# fetched by tools/competition-demo/fetch-jspdf.sh, pinned by SHA-256 in SOURCES.json
+src/demo/competition/vendor/jspdf.umd.min.js

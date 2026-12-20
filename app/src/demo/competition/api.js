@@ -7,6 +7,10 @@
 // Switching is illustrative: this browser enforces no authorization.
 import { DATASET_VERSION, OWNER, GUEST } from "./dataset";
 import { addCompetitionBanner } from "./banner";
+// The server's own masking (cdk/lambda/masking.js, unchanged and the same as the deployed
+// build's), so the owner sees what the recorded owner saw: protected values masked in what
+// is returned, the stored records never changed, a masked value never saved over an original.
+import masking from "../../../../cdk/lambda/masking.js";
 
 const STORE_KEY = "lifedeck_competition_v1";
 const PERSPECTIVE_KEY = "lifedeck_competition_perspective";
@@ -45,9 +49,15 @@ const unavailable = what => Promise.reject(new Error(`${what} isn't available in
 const upsert = (list, item) => { const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; else list.push(item); };
 
 // ── Data CRUD ────────────────────────────────────────────────────────────────
-export const loadData = () => later(perspective === "guest" ? GUEST : store.data);
-export const saveAllData = guestGuard(data => { store.data = clone({ events: data.events, travelers: data.travelers, currencies: data.currencies || [] }); persist(); return later({ ok: true }); });
-export const patchEvent = guestGuard((id, e) => { upsert(store.data.events, clone(e)); persist(); return later({ ok: true }); });
+// GET /data as the server answered: the owner's events masked (travelers are not), the
+// guest's response as recovered.
+export const loadData = () => later(perspective === "guest" ? GUEST : { ...store.data, events: masking.maskRecords(store.data.events) });
+// A record sent back keeps the stored original of every masked value (masking.restore);
+// one that can't be traced is refused, as the server refuses it.
+const restored = e => { const st = store.data.events.find(x => x.id === e?.id); return st ? masking.restore(clone(e), st) : e; };
+const refusedMasked = err => Promise.reject(err instanceof masking.MaskedWrite ? new Error("A masked value can't be saved: type the full value or leave it unchanged") : err);
+export const saveAllData = guestGuard(data => { try { store.data = clone({ events: (data.events || []).map(restored), travelers: data.travelers, currencies: data.currencies || [] }); } catch (e) { return refusedMasked(e); } persist(); return later({ ok: true }); });
+export const patchEvent = guestGuard((id, e) => { try { upsert(store.data.events, clone(restored(e))); } catch (err) { return refusedMasked(err); } persist(); return later({ ok: true }); });
 export const patchTraveler = guestGuard((id, t) => { upsert(store.data.travelers, clone(t)); persist(); return later({ ok: true }); });
 export const patchVisa = () => later({ ok: true });
 // Record integrity (§18.20) has nothing to refuse in the demo's local data.
@@ -122,7 +132,11 @@ export const getBackupStatus = () => unavailable("Backups");
 export const getIdentityReview = () => unavailable("Identity review");
 // Personal Items: nothing was recovered for this household.
 export const getItems = () => unavailable("Personal Items (not part of the competition household)");
-export const revealProtected = () => unavailable("Revealing protected values");
+// "Show" on a masked value: the owner's stored original (masking.revealAt), as the server did.
+export const revealProtected = guestGuard((eventId, path) => {
+  const r = masking.revealAt(store.data.events.find(e => e.id === eventId), path);
+  return r ? later({ value: r.value, kind: r.kind }) : Promise.reject(new Error("Nothing protected there"));
+});
 export const reviewItemGroup = () => unavailable("Personal Items review");
 export const setItemCriticality = () => unavailable("Personal Items criticality");
 export const answerItemQuestion = () => unavailable("Personal Items questions");
