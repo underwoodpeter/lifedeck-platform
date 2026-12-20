@@ -12,21 +12,30 @@ import * as logs         from "aws-cdk-lib/aws-logs";
 // with TripdeckStack. Upload with ./deploy-demo.sh.
 // A static site and its visit logs. `site` names a second copy (the OpenClaw Challenge
 // demo is "competition-demo"); left out, every name is the general demo's, unchanged.
+// `isolated` (the competition demo in a shared account) makes the stack contain only
+// buckets, a distribution and log delivery: fixed, account-scoped bucket names (so a
+// deployment role can be limited to exactly them), versioning, every resource tagged
+// lifedeck:site=<site>, and no auto-delete helper (no Lambda, no IAM role in the stack;
+// deleting means emptying the buckets first, deliberately).
 export interface LifeDeckDemoStackProps extends cdk.StackProps {
   site?: string;
+  isolated?: boolean;
 }
 
 export class LifeDeckDemoStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: LifeDeckDemoStackProps) {
     super(scope, id, props);
     const site = props?.site ?? "demo";
+    const isolated = !!props?.isolated;
+    if (isolated) cdk.Tags.of(this).add("lifedeck:site", site);
 
     const bucket = new s3.Bucket(this, "DemoSiteBucket", {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+      ...(isolated ? { bucketName: `lifedeck-${site}-site-${this.account}`, versioned: true,
+        lifecycleRules: [{ noncurrentVersionExpiration: cdk.Duration.days(90) }] } : { autoDeleteObjects: true }),
     });
 
     const distribution = new cloudfront.Distribution(this, "DemoDistribution", {
@@ -53,6 +62,7 @@ export class LifeDeckDemoStack extends cdk.Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       lifecycleRules: [{ expiration: cdk.Duration.days(400) }],
+      ...(isolated ? { bucketName: `lifedeck-${site}-logs-${this.account}`, removalPolicy: cdk.RemovalPolicy.DESTROY } : {}),
     });
     const logSource = new logs.CfnDeliverySource(this, "DemoLogSource", {
       name: `lifedeck-${site}-access-logs`,

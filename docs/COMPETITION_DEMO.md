@@ -49,15 +49,56 @@ cd app && npx vite build --mode competition && npx vite preview --mode competiti
 PLAYWRIGHT=<path> node tools/competition-demo/acceptance.mjs http://127.0.0.1:4180/ <screenshots>
 ```
 
-## Deploy and roll back (each step needs the owner's approval)
+## Isolation in a shared account
+The demo is deployed into the same AWS account as LifeDeck production, so the boundary is enforced by design, not by a separate account.
+
+**The site stack, `LifeDeckCompetitionDemoStack` (`isolated`, bootstrapless), contains only:**
+- two buckets with fixed names: `lifedeck-competition-demo-site-<account>` (private, versioned, noncurrent versions kept 90 days) and `lifedeck-competition-demo-logs-<account>`;
+- their bucket policies;
+- one CloudFront distribution with an origin access control;
+- one log delivery.
+
+Everything that can be tagged is tagged `lifedeck:site=competition-demo`. There is no IAM role, no Lambda and no CDK bootstrap parameter, and nothing in the stack refers to a LifeDeck resource.
+
+**It is never deployed through the CDK bootstrap roles,** whose execution role has AdministratorAccess. `LifeDeckCompetitionDemoAccessStack` provides the roles instead:
+- **`lifedeck-competition-demo-deployer`:** assumed by the administrator role, sessions of one hour at most. It may:
+  - create, execute and delete change sets on the demo stack only, and only with the service role below;
+  - pass that one role, to CloudFormation only;
+  - read and write objects in the demo's two buckets;
+  - invalidate distributions tagged for the demo.
+- **`lifedeck-competition-demo-cfn`:** CloudFormation's service role. It may:
+  - create and change the two buckets, by name;
+  - create, change and delete distributions tagged `lifedeck:site=competition-demo`;
+  - manage origin access controls (which can't carry tags) and the log deliveries named `lifedeck-competition-demo-*`.
+- **Explicit denies, on both roles:**
+  - every other bucket;
+  - untagged distributions;
+  - other stacks (deployer);
+  - IAM, except the deployer passing its one role;
+  - DynamoDB, Lambda, Cognito, Bedrock, API Gateway, KMS, SSM, Secrets Manager, EventBridge, EC2;
+  - assuming any role.
+- **Budget:** `lifedeck-competition-demo`, monthly, filtered on the tag. It emails the owner at 50 % actual and 100 % forecast. Activate `lifedeck:site` as a cost allocation tag (Billing → Cost allocation tags) once the first deployment has created a tagged resource.
+
+**Evidence:**
+- `cdk diff --method=template` of both stacks shows additions only.
+- `tools/competition-demo/simulate-iam.py` runs IAM's policy simulator over the synthesized policies against the account's real LifeDeck resources. Every production case is denied, and only the demo's own resources are allowed.
+
+## Deploy, roll back, delete (each step needs the owner's approval)
 ```
-# AWS commands run with explicitly selected credentials, e.g. through lifedeck-private's aws_guard.py
-cd cdk && npx cdk deploy LifeDeckCompetitionDemoStack        # once: bucket, distribution, logs
-./deploy-competition-demo.sh                                  # build from a clean checkout, upload, invalidate
-git tag -a competition-demo-v1 -m "…"                         # after verification
+G="python3 <lifedeck-private>/tools/aws-guard/aws_guard.py run production-admin --"
+export LIFEDECK_CONFIG_DIR=<private configuration with "competitionDemo">
+# once, by the administrator: the roles and the budget (IAM; plain CloudFormation, no CDK roles)
+$G aws cloudformation deploy --stack-name LifeDeckCompetitionDemoAccessStack --template-file <cdk.out>/LifeDeckCompetitionDemoAccessStack.template.json --capabilities CAPABILITY_NAMED_IAM
+# every change to the site stack, as the deployer
+$G tools/competition-demo/deploy-stack.sh plan               # change set, printed; nothing changes
+$G tools/competition-demo/deploy-stack.sh execute <name>     # after review
+$G tools/competition-demo/deploy-stack.sh upload             # build from a clean checkout, upload, invalidate
 ```
-- **Roll back:** re-run `deploy-competition-demo.sh` from the previous tag.
-- **Remove:** `npx cdk destroy LifeDeckCompetitionDemoStack`. It's independent of the general demo and of production. Then take the link out of the DEV post.
+- **Roll back the site:** check out the previous tag, then `upload`. The bucket's versions also keep every earlier file for 90 days.
+- **Roll back the stack:** CloudFormation rolls a failed change set back by itself. For an earlier template, `plan` from the earlier tag, then `execute`.
+- **Delete:** `deploy-stack.sh delete` empties both buckets (every version) and deletes the stack through the service role. Then, as the administrator, `aws cloudformation delete-stack --stack-name LifeDeckCompetitionDemoAccessStack`.
+
+Neither touches the general demo or production.
 
 ## Disclosure text
 - **Banner:** "Explore the synthetic household from the video in LifeDeck's real interface. … All data is synthetic, public browser sample data, and stays in your browser; there's no sign-in, backend or AI call. This page does not run OpenClaw or OpenShell and does not enforce authorization."

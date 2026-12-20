@@ -8,7 +8,7 @@
 # (LifeDeckDemoStack, deploy-demo.sh) is a separate stack and is not touched.
 #
 # Run it with credentials selected for the intended account, e.g.
-#   python3 <lifedeck-private>/tools/aws-guard/aws_guard.py run <target> -- ./deploy-competition-demo.sh
+#   aws_guard.py run production-admin -- tools/competition-demo/deploy-stack.sh upload
 # It refuses a checkout with uncommitted changes, so the build matches a commit.
 
 set -euo pipefail
@@ -18,6 +18,8 @@ APP_DIR="$ROOT/app"
 STACK=LifeDeckCompetitionDemoStack
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "Refusing: the checkout has uncommitted changes." >&2; exit 1; }
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
+# Only as the restricted deployer role (tools/competition-demo/deploy-stack.sh upload).
+case "$(aws sts get-caller-identity --query Arn --output text)" in */lifedeck-competition-demo-deployer/*) ;; *) echo "Refusing: run through tools/competition-demo/deploy-stack.sh upload (the deployer role)." >&2; exit 1;; esac
 
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --region us-east-1 \
   --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
