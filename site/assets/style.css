@@ -1,0 +1,46 @@
+/* lifedeckai.org: system fonts only (nothing is loaded from anywhere), light and dark. */
+:root {
+  --bg: #ffffff; --fg: #1b2430; --muted: #52606d; --line: #e3e7ee; --accent: #0f2744; --link: #1a5fb4; --panel: #f6f8fb;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f141b; --fg: #e6ebf1; --muted: #9aa8b6; --line: #263140; --accent: #cfe0ff; --link: #8ab4f8; --panel: #161e28; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+header { border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding-top: 16px; padding-bottom: 16px; }
+.brand { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); text-decoration: none; font-size: 18px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+nav a { color: var(--muted); text-decoration: none; font-size: 15px; padding: 4px 0; }
+nav a:hover, nav a[aria-current="page"] { color: var(--fg); }
+nav a[aria-current="page"] { border-bottom: 2px solid var(--link); }
+main { padding-top: 28px; padding-bottom: 48px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 8px 0 20px; letter-spacing: -.01em; }
+h2 { font-size: 23px; margin: 36px 0 12px; }
+h3 { font-size: 19px; margin: 28px 0 8px; }
+p, ul, ol, table, pre, blockquote { margin: 0 0 16px; }
+ul, ol { padding-left: 24px; }
+li { margin: 6px 0; }
+a { color: var(--link); text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--panel); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+blockquote { border-left: 3px solid var(--line); padding-left: 14px; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.meta { color: var(--muted); font-size: 15px; margin-top: -10px; }
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+footer .wrap { padding-top: 18px; padding-bottom: 28px; }
+footer p { margin: 0 0 6px; }
+@media (max-width: 480px) {
+  body { font-size: 16px; }
+  h1 { font-size: 28px; }
+  h2 { font-size: 21px; }
+}
+.record { background: var(--panel); border-left: 3px solid var(--link); padding: 10px 14px; border-radius: 6px; font-size: 15px; }
+.record code { word-break: break-all; }

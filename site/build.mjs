@@ -1,0 +1,127 @@
+// Builds the lifedeckai.org website into site/dist/:
+//   node site/build.mjs                       (refuses if a historical record changed)
+//   node site/build.mjs --lock <name>/<version>   (deliberately adds a new record to the lock)
+// Pages are Markdown in site/pages/ (front matter: title, description, path); articles are
+// Markdown in site/articles/ (title, date, summary, published: where it first appeared);
+// showcases are site/showcases/<name>/index.md (title, description, kind, date, status,
+// summary), each with frozen historical records in records/<version>.md (title,
+// description, version, date, source), whose SHA-256 must match showcases/records.lock.json.
+// The output is static HTML and one stylesheet: no scripts, no cookies, nothing from any
+// other origin. build-info.json records the version, commit and every file's SHA-256.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { execSync } from "node:child_process";
+import { render } from "./md.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.resolve(HERE, "..");
+const OUT = path.join(HERE, "dist");
+const SITE = JSON.parse(fs.readFileSync(path.join(HERE, "site.json"), "utf8"));
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function parse(file) {
+  const src = fs.readFileSync(file, "utf8");
+  const m = src.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!m) throw new Error(`${file}: front matter missing`);
+  const meta = Object.fromEntries(m[1].split("\n").map(l => { const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
+  for (const k of ["title", "description"]) if (!meta[k]) throw new Error(`${file}: ${k} missing`);
+  return { meta, body: m[2] };
+}
+
+const articles = fs.readdirSync(path.join(HERE, "articles")).filter(f => f.endsWith(".md") && f !== "README.md").sort().reverse()
+  .map(f => { const a = parse(path.join(HERE, "articles", f)); return { ...a, slug: f.replace(/\.md$/, ""), path: `/articles/${f.replace(/\.md$/, "")}/` }; });
+
+// Showcases: demonstrations, research projects and competition submissions built on LifeDeck.
+const KINDS = ["Demonstration", "Research project", "Competition submission"];
+const SHOW = path.join(HERE, "showcases"), LOCK = path.join(SHOW, "records.lock.json");
+const lock = JSON.parse(fs.readFileSync(LOCK, "utf8"));
+const toLock = process.argv[2] === "--lock" ? process.argv[3] : null;
+const showcases = fs.readdirSync(SHOW).filter(d => fs.statSync(path.join(SHOW, d)).isDirectory()).sort().map(name => {
+  const s = parse(path.join(SHOW, name, "index.md"));
+  if (!KINDS.includes(s.meta.kind)) throw new Error(`showcase ${name}: kind must be one of ${KINDS.join(", ")}`);
+  const dir = path.join(SHOW, name, "records");
+  const records = (fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith(".md")).sort().reverse() : []).map(f => {
+    const key = `${name}/${f.replace(/\.md$/, "")}`, file = path.join(dir, f);
+    const hash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    if (key === toLock && !lock[key]) lock[key] = hash;
+    if (!lock[key]) throw new Error(`record ${key} is not in records.lock.json; add it deliberately with --lock ${key}`);
+    if (lock[key] !== hash) throw new Error(`record ${key} has changed since it was published: historical records are never edited`);
+    const r = parse(file);
+    for (const k of ["version", "date", "source"]) if (!r.meta[k]) throw new Error(`record ${key}: ${k} missing`);
+    return { ...r, key, hash, path: `/showcases/${name}/records/${f.replace(/\.md$/, "")}/` };
+  });
+  return { ...s, name, path: `/showcases/${name}/`, records };
+});
+if (toLock) fs.writeFileSync(LOCK, JSON.stringify(lock, null, 1) + "\n");
+
+const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/security/", "Security"], ["/articles/", "Articles"]];
+function page({ title, description, path: p }, html) {
+  const nav = NAV.map(([href, label]) => `<a href="${href}"${href === p || (href !== "/" && p.startsWith(href)) ? ' aria-current="page"' : ""}>${label}</a>`).join("");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p === "/" ? `${SITE.name}: ${SITE.tagline}` : `${title} · ${SITE.name}`)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/">${esc(SITE.name)}</a><nav aria-label="Site">${nav}</nav></div></header>
+<main class="wrap">
+${html}
+</main>
+<footer><div class="wrap"><p>LifeDeck is open-source software (MIT), self-hosted by its owner. It is not a commercial product, subscription service or hosted service.</p>
+<p><a href="https://github.com/underwoodpeter/lifedeck-platform" rel="noopener noreferrer">Source code</a> · <a href="/security/">Security and privacy</a> · This site sets no cookies and runs no scripts. · v${esc(SITE.version)}</p></div></footer>
+</body>
+</html>
+`;
+}
+
+function body(md) {
+  return md.replace(/\{\{include ([\w./-]+)\}\}/g, (_, f) => {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    return src.replace(/^# .*\n+/, "");                    // the page has its own title
+  }).replace(/\{\{articles\}\}/g, () => articles.length
+    ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`).join("\n")
+    : "No articles have been published here yet.")
+  .replace(/\{\{showcases\}\}/g, () => KINDS.map(k => {
+    const list = showcases.filter(s => s.meta.kind === k);
+    return `## ${k}s\n\n` + (list.length ? list.map(s => `- **[${s.meta.title}](${s.path})** (${s.meta.date}). ${s.meta.summary}`).join("\n") : "None yet.");
+  }).join("\n\n"));
+}
+
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(OUT, { recursive: true });
+const write = (p, html) => { const f = p.endsWith(".html") ? path.join(OUT, p) : path.join(OUT, p, "index.html"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
+for (const f of fs.readdirSync(path.join(HERE, "pages")).filter(f => f.endsWith(".md"))) {
+  const { meta, body: md } = parse(path.join(HERE, "pages", f));
+  if (!meta.path) throw new Error(`${f}: path missing`);
+  write(meta.path, page(meta, render(body(md))));
+}
+for (const s of showcases) {
+  const records = s.records.length
+    ? s.records.map(r => `- **[${r.meta.title}](${r.path})**, version ${r.meta.version} (${r.meta.date}). Source: ${r.meta.source}.`).join("\n")
+    : "No historical record has been preserved here yet.";
+  const head = `<p class="meta">${esc(s.meta.kind)} · ${esc(s.meta.date)} · ${esc(s.meta.status || "")}</p>`;
+  write(s.path, page({ ...s.meta, path: s.path }, render(body(s.body).replace(/\{\{records\}\}/g, records)).replace(/(<h1>.*?<\/h1>)/, `$1\n${head}`)));
+  for (const r of s.records) {
+    const note = `<p class="record">Historical record, preserved as it was on ${esc(r.meta.date)} (version ${esc(r.meta.version)}). It is never edited; later changes appear on <a href="${s.path}">the showcase page</a>. SHA-256 of the record: <code>${r.hash}</code></p>`;
+    write(r.path, page({ ...r.meta, path: r.path }, render(r.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${note}`)));
+  }
+}
+for (const a of articles) {
+  const where = a.meta.published ? `<p class="meta">${esc(a.meta.date)} · First published at <a href="${esc(a.meta.published)}" rel="noopener noreferrer">${esc(new URL(a.meta.published).host)}</a></p>` : `<p class="meta">${esc(a.meta.date)}</p>`;
+  write(a.path, page({ ...a.meta, path: a.path }, render(a.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${where}`)));
+}
+for (const f of ["style.css", "favicon.svg"]) fs.copyFileSync(path.join(HERE, "assets", f), path.join(OUT, f));
+fs.writeFileSync(path.join(OUT, "robots.txt"), "User-agent: *\nAllow: /\n");
+
+const files = []; (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f);
+  if (fs.statSync(p).isDirectory()) walk(p); else files.push([path.relative(OUT, p), crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")]); } })(OUT);
+let commit = "unknown"; try { commit = execSync("git rev-parse HEAD", { cwd: ROOT, encoding: "utf8" }).trim() + (execSync("git status --porcelain", { cwd: ROOT, encoding: "utf8" }).trim() ? "-dirty" : ""); } catch { /* not a checkout */ }
+fs.writeFileSync(path.join(OUT, "build-info.json"), JSON.stringify({ site: SITE.name, version: SITE.version, commit, files: Object.fromEntries(files) }, null, 1) + "\n");
+console.log(`${files.length} files -> site/dist (v${SITE.version}, ${commit.slice(0, 12)})`);

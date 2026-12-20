@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { TripdeckStack } from "../lib/tripdeck-stack";
 import { LifeDeckDemoStack } from "../lib/demo-stack";
-import { CompetitionDemoAccessStack } from "../lib/competition-demo-access-stack";
+import { WebAccessStack } from "../lib/web-access-stack";
 
 // Owner details and optional extras live in cdk/config.json (gitignored) --
 // copy config.example.json to start -- or, for a deployment kept outside the
@@ -27,19 +27,30 @@ if (config.v2) new TripdeckStack(app, "TripdeckStackV2", { env, suffix: "v2", ..
 // ── Public demo (static, sample data only) ───────────────────────────────────
 new LifeDeckDemoStack(app, "LifeDeckDemoStack", { env });
 
-// ── OpenClaw Challenge demo (static, the recovered synthetic household) ──────
-// A second, independent copy, isolated for a shared account: only its two buckets, a
-// distribution and log delivery, all tagged. Bootstrapless (no CDK bootstrap roles or
-// assets): deployed with plain CloudFormation through the roles below, never through
-// the CDK execution role.
-new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { env, site: "competition-demo", isolated: true,
-  synthesizer: new cdk.BootstraplessSynthesizer(),
-  description: "LifeDeck OpenClaw Challenge demo: static site, synthetic data, browser only" });
-// Its deployment roles and budget, from the private configuration:
-//   "competitionDemo": { "adminRoleArn": "...", "budgetEmail": "...", "budgetLimitUsd": 5 }
-if (config.competitionDemo) new CompetitionDemoAccessStack(app, "LifeDeckCompetitionDemoAccessStack", { env,
-  synthesizer: new cdk.BootstraplessSynthesizer(),
-  site: "competition-demo", siteStackName: "LifeDeckCompetitionDemoStack",
-  adminRoleArn: config.competitionDemo.adminRoleArn, budgetEmail: config.competitionDemo.budgetEmail,
-  budgetLimitUsd: Number(config.competitionDemo.budgetLimitUsd) || 5,
-  description: "LifeDeck OpenClaw Challenge demo: its deployment roles (scoped to the demo only) and budget" });
+// ── The public sites (lifedeckai.org and its demo), isolated in a shared account ──
+// Only from the private configuration ("web": domain, hosted zone, administrator role,
+// budget), so nothing account-specific is in the code. Each site is its own bootstrapless
+// stack (no CDK bootstrap roles or assets), deployed with plain CloudFormation through its
+// own roles in LifeDeckWebAccessStack -- never through the CDK execution role.
+//   "web": { "domain": "...", "hostedZoneId": "...", "adminRoleArn": "...", "budgetEmail": "...", "budgetLimitUsd": 5 }
+if (config.web) {
+  const w = config.web, zone = { hostedZoneId: w.hostedZoneId, hostedZoneName: w.domain };
+  const bootstrapless = new cdk.BootstraplessSynthesizer();
+  const sites = [
+    { site: "website", stackName: "LifeDeckWebsiteStack", domainNames: [w.domain, `www.${w.domain}`], viewerFunction: true },
+    { site: "competition-demo", stackName: "LifeDeckCompetitionDemoStack", domainNames: [`demo.${w.domain}`] },
+  ];
+  // The website: static pages, no scripts at all.
+  new LifeDeckDemoStack(app, "LifeDeckWebsiteStack", { env, synthesizer: bootstrapless, site: "website",
+    description: "LifeDeck public website: static pages, no scripts, cookies or tracking",
+    isolated: { domainNames: sites[0].domainNames, ...zone, directoryIndexes: true, redirectToPrimary: true,
+      contentSecurityPolicy: "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+  // The OpenClaw Challenge demo: the app on the recovered synthetic household, browser only.
+  new LifeDeckDemoStack(app, "LifeDeckCompetitionDemoStack", { env, synthesizer: bootstrapless, site: "competition-demo",
+    description: "LifeDeck OpenClaw Challenge demo: static site, synthetic data, browser only",
+    isolated: { domainNames: sites[1].domainNames, ...zone, spa: true,
+      contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+  new WebAccessStack(app, "LifeDeckWebAccessStack", { env, synthesizer: bootstrapless, sites, hostedZoneId: w.hostedZoneId,
+    adminRoleArn: w.adminRoleArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5,
+    description: "LifeDeck public sites: per-site deployment roles (each scoped to its own stack) and a budget" });
+}

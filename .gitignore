@@ -21,3 +21,5 @@ cdk/config.json
 
 # The public release's personal value list (tools/public-release; never shipped)
 tools/public-release/denylist.local
+site/dist/
+.tmp-site-*/

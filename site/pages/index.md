@@ -1,0 +1,33 @@
+---
+title: LifeDeck
+description: A personal intelligence architecture founded on individual ownership, privacy, data sovereignty and model independence.
+path: /
+---
+# A personal intelligence architecture you own
+
+LifeDeck keeps the records of a life in one place: trips, documents, policies, bills and cash flow, loyalty programs, personal items, the home's network and power, and medical history. It learns from its owner's own decisions, and nothing acts on the owner's behalf without their authority.
+
+It is built on four commitments:
+
+- **Individual ownership.** Your records, your accumulated knowledge and the decisions you have taught it belong to you, and stay exportable, recoverable and transferable.
+- **Privacy.** Each instance runs in its owner's own AWS account. There is no LifeDeck service in between, and no one else holds a copy.
+- **Data sovereignty.** Your data, compute and keys stay in your account, under your control, in the region you choose.
+- **Model independence.** AI models sit behind one model-neutral layer. Any listed model can take any task, models can be compared before they are trusted, and none is essential to keeping what LifeDeck has learned.
+
+## What it is, and what it is not
+
+LifeDeck is open-source software (MIT licence) that you deploy and operate yourself. It is **not** a commercial product, a subscription service or a hosted SaaS offering: there is no account to sign up for here, nothing to buy, and no one operating it on your behalf.
+
+The current public release, **v0.1.0**, is a preview. Interfaces and storage formats may still change, and several capabilities (the knowledge graph and governed automation) run in shadow only.
+
+## Read more
+
+- [Founding principles](/principles/): the seventeen principles LifeDeck is built to hold to.
+- [Showcases](/showcases/): demonstrations, research projects and competition submissions built on the architecture, each one demonstration of it rather than its purpose.
+- [Security and privacy model](/security/): how data, access, AI and automation are controlled, and the known limitations.
+- [Articles](/articles/): published writing about LifeDeck.
+
+## Try it, or run it
+
+- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) runs entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/). There is no sign-in, no backend and no AI call.
+- **Source code:** [github.com/underwoodpeter/lifedeck-platform](https://github.com/underwoodpeter/lifedeck-platform), with the self-hosting guide in its README.
