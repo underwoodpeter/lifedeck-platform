@@ -10,9 +10,16 @@ import * as logs         from "aws-cdk-lib/aws-logs";
 // Static hosting only for the demo build (app/dist-demo, `vite build --mode
 // demo`): sample data in the browser, no API, no Cognito, nothing shared
 // with TripdeckStack. Upload with ./deploy-demo.sh.
+// A static site and its visit logs. `site` names a second copy (the OpenClaw Challenge
+// demo is "competition-demo"); left out, every name is the general demo's, unchanged.
+export interface LifeDeckDemoStackProps extends cdk.StackProps {
+  site?: string;
+}
+
 export class LifeDeckDemoStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+  constructor(scope: Construct, id: string, props?: LifeDeckDemoStackProps) {
     super(scope, id, props);
+    const site = props?.site ?? "demo";
 
     const bucket = new s3.Bucket(this, "DemoSiteBucket", {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -23,7 +30,7 @@ export class LifeDeckDemoStack extends cdk.Stack {
     });
 
     const distribution = new cloudfront.Distribution(this, "DemoDistribution", {
-      comment: "LifeDeck public demo",
+      comment: props?.site ? `LifeDeck ${props.site}` : "LifeDeck public demo",
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -48,7 +55,7 @@ export class LifeDeckDemoStack extends cdk.Stack {
       lifecycleRules: [{ expiration: cdk.Duration.days(400) }],
     });
     const logSource = new logs.CfnDeliverySource(this, "DemoLogSource", {
-      name: "lifedeck-demo-access-logs",
+      name: `lifedeck-${site}-access-logs`,
       logType: "ACCESS_LOGS",
       resourceArn: `arn:aws:cloudfront::${this.account}:distribution/${distribution.distributionId}`,
     });
@@ -62,7 +69,7 @@ export class LifeDeckDemoStack extends cdk.Stack {
       },
     }));
     const logDestination = new logs.CfnDeliveryDestination(this, "DemoLogDestination", {
-      name: "lifedeck-demo-logs-s3",
+      name: `lifedeck-${site}-logs-s3`,
       destinationResourceArn: logBucket.bucketArn,
       outputFormat: "json",
     });
