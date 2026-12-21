@@ -61,7 +61,11 @@ const showcases = fs.readdirSync(SHOW).filter(d => fs.statSync(path.join(SHOW, d
 if (toLock) fs.writeFileSync(LOCK, JSON.stringify(lock, null, 1) + "\n");
 
 const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/security/", "Security"], ["/articles/", "Articles"]];
-function page({ title, description, path: p }, html) {
+// Authorship: every page names its author (an article's own "author", otherwise the site's) and
+// carries the site's copyright. Names only: no contact details are ever published.
+if (!SITE.author?.name || !SITE.copyright?.year || !SITE.copyright?.holder) throw new Error('site.json: "author" and "copyright" are required');
+const COPYRIGHT = `© ${SITE.copyright.year} ${SITE.copyright.holder}`;
+function page({ title, description, path: p, author }, html) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === p || (href !== "/" && p.startsWith(href)) ? ' aria-current="page"' : ""}>${label}</a>`).join("");
   return `<!doctype html>
 <html lang="en">
@@ -71,6 +75,8 @@ function page({ title, description, path: p }, html) {
 <title>${esc(p === "/" ? `${SITE.name}: ${SITE.tagline}` : `${title} · ${SITE.name}`)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="referrer" content="no-referrer">
+<meta name="author" content="${esc(author || SITE.author.name)}">
+<meta name="copyright" content="${esc(COPYRIGHT)}">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
@@ -79,7 +85,7 @@ function page({ title, description, path: p }, html) {
 <main class="wrap">
 ${html}
 </main>
-<footer><div class="wrap"><p>LifeDeck is open-source software (MIT), self-hosted by its owner. It is not a commercial product, subscription service or hosted service.</p>
+<footer><div class="wrap"><p>${esc(COPYRIGHT)}. LifeDeck is open-source software (MIT), self-hosted by its owner. It is not a commercial product, subscription service or hosted service.</p>
 <p><a href="https://github.com/underwoodpeter/lifedeck-platform" rel="noopener noreferrer">Source code</a> · <a href="/security/">Security and privacy</a> · This site sets no cookies and runs no scripts. · website v${esc(SITE.version)}</p></div></footer>
 </body>
 </html>
@@ -90,7 +96,8 @@ function body(md) {
   return demoBlocks(md).replace(/\{\{include ([\w./-]+)\}\}/g, (_, f) => {
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     return src.replace(/^# .*\n+/, "");                    // the page has its own title
-  }).replace(/\{\{articles\}\}/g, () => articles.length
+  }).replace(/\{\{byline\}\}/g, () => `*${SITE.author.name} — ${SITE.author.role}*`)
+  .replace(/\{\{articles\}\}/g, () => articles.length
     ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`).join("\n")
     : "No articles have been published here yet.")
   .replace(/\{\{showcases\}\}/g, () => KINDS.map(k => {
@@ -119,7 +126,8 @@ for (const s of showcases) {
   }
 }
 for (const a of articles) {
-  const where = a.meta.published ? `<p class="meta">${esc(a.meta.date)} · First published at <a href="${esc(a.meta.published)}" rel="noopener noreferrer">${esc(new URL(a.meta.published).host)}</a></p>` : `<p class="meta">${esc(a.meta.date)}</p>`;
+  const by = `${esc(a.meta.author || SITE.author.name)} · `;
+  const where = a.meta.published ? `<p class="meta">${by}${esc(a.meta.date)} · First published at <a href="${esc(a.meta.published)}" rel="noopener noreferrer">${esc(new URL(a.meta.published).host)}</a></p>` : `<p class="meta">${by}${esc(a.meta.date)}</p>`;
   write(a.path, page({ ...a.meta, path: a.path }, render(a.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${where}`)));
 }
 for (const f of ["style.css", "favicon.svg"]) fs.copyFileSync(path.join(HERE, "assets", f), path.join(OUT, f));
