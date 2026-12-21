@@ -19,7 +19,7 @@ Each site is built, planned, deployed, updated, rolled back and deleted on its o
   - no external fonts or other third-party resources (system fonts, one stylesheet, one icon);
   - `<meta name="referrer" content="no-referrer">`;
   - no access logs. Operation is watched only through CloudFront's default aggregate metrics (request counts, bytes, error rates) and the budget, none of which records an individual visitor.
-- **The demo's state:** `site/site.json` `"demo"` is `"coming-soon"` until the demo is deployed and has passed live acceptance. Until then every page shows "Interactive demo — coming soon" and neither names nor links `demo.lifedeckai.org`. Setting it to `"live"` is a website release of its own.
+- **The demo's state:** `site/site.json` `"demo"` is `"coming-soon"` until the demo is deployed and has passed live acceptance. Until then every page shows "Interactive demo — coming soon" and neither names nor links `demo.lifedeckai.org`. Setting it to `"live"` is a website release of its own. It is `"live"` from `site-v0.1.6` (2026-12-21), after the demo passed live acceptance.
 - **Versioning:** `site/site.json` holds the version. A release is an annotated `site-vX.Y.Z` tag, and only a tag is published.
 - **Checks:**
   - `node --test site/test_site.mjs`: the renderer's safety and built links; no active or third-party content; the positioning statements and the security page's stated limitations and reporting route; the disclosure patterns; frozen records.
