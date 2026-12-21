@@ -137,14 +137,18 @@ export class WebAccessStack extends cdk.Stack {
     allow("ReadZone", ["route53:GetHostedZone", "route53:ListResourceRecordSets"], [zoneArn]);
     allow("ListZones", ["route53:ListHostedZones"], ["*"]);   // read-only; the record-set handler lists zones
     allow("DnsChangeStatus", ["route53:GetChange"], ["arn:aws:route53:::change/*"]);
-    // Creating the distribution, CloudFront has the service role describe ACM's AWS-managed key
-    // (kms:DescribeKey, AccessDenied under the KMS deny, 2026-12-21): key metadata only, that one
-    // key. Every other KMS action stays denied, on it and on every other key.
+    // Creating the distribution, ACM (for CloudFront, with the service role's authorization)
+    // describes its AWS-managed key and grants CloudFront decryption of the certificate's key
+    // (kms:DescribeKey, then kms:CreateGrant: each AccessDenied under the KMS deny, 2026-12-21).
+    // Only that one key; the grant only through ACM, for an AWS resource, to decrypt -- the key
+    // policy's own conditions. Every other KMS action stays denied, on it and on every other key.
     if (acmKmsKeyArn) {
       allow("DescribeAcmKey", ["kms:DescribeKey"], [acmKmsKeyArn]);
+      allow("AcmDecryptGrantForCloudFront", ["kms:CreateGrant"], [acmKmsKeyArn], { StringEquals: { "kms:ViaService": `acm.${region}.amazonaws.com` },
+        Bool: { "kms:GrantIsForAWSResource": "true" }, "ForAllValues:StringEquals": { "kms:GrantOperations": ["Decrypt"] } });
       cfn.addToPolicy(deny("DenyLifeDeckProductionServices", productionServices.filter(a => a !== "kms:*"), { resources: ["*"] }));
       cfn.addToPolicy(deny("DenyKmsExceptAcmKey", ["kms:*"], { notResources: [acmKmsKeyArn] }));
-      cfn.addToPolicy(new iam.PolicyStatement({ sid: "DenyAcmKeyUse", effect: iam.Effect.DENY, notActions: ["kms:DescribeKey"], resources: [acmKmsKeyArn] }));
+      cfn.addToPolicy(new iam.PolicyStatement({ sid: "DenyAcmKeyUse", effect: iam.Effect.DENY, notActions: ["kms:DescribeKey", "kms:CreateGrant"], resources: [acmKmsKeyArn] }));
     } else cfn.addToPolicy(deny("DenyLifeDeckProductionServices", productionServices, { resources: ["*"] }));
     for (const s of shared) cfn.addToPolicy(s);
     cfn.addToPolicy(new iam.PolicyStatement({ sid: "DenyIam", effect: iam.Effect.DENY, actions: ["iam:*"], resources: ["*"] }));
