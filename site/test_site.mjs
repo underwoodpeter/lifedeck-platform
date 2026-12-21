@@ -232,9 +232,12 @@ test("FAQ: every question answered, with what is published told apart from desig
     "What is LifeDeck Admin?", "What is LifeDeck OpenClaw?", "What is LifeDeck Ingestion?", "Which components are open source?",
     "Where can I see the architecture, source code, articles and demonstrations?", "How can I report a security vulnerability?"])
     assert.ok(faq.includes(`>${q}</h3>`), q);
-  for (const s of [/<strong>Status:<\/strong> preview/, /<strong>Status:<\/strong> published, version 1\.0\.0/, /<strong>Status:<\/strong> frozen/, /<strong>Status:<\/strong> an experimental design is being built and is not released/])
+  for (const s of [/<strong>Status:<\/strong> preview/, /<strong>Status:<\/strong> published, version 1\.0\.0/, /<strong>Status:<\/strong> frozen/, /<strong>Implemented and published today:<\/strong>/, /<strong>Architectural objectives \(experimental, not released\):<\/strong>/, /none of it is implemented in a release, and its design is not published/])
     assert.match(faq, s);
   assert.match(faq, /A known limitation of v0\.1\.0/);
+  // Ingestion: objectives only; no design documents, diagrams or schemas are published or linked.
+  assert.doesNotMatch(faq, /INGESTION_ARCHITECTURE|ADR-00|envelope|schema|THREAT_MODEL|ingestion-architecture\.svg|PHASE1/i);
+  for (const f of files) assert.ok(!/ingestion/i.test(path.relative(DIST, f)), `no ingestion file is published: ${path.relative(DIST, f)}`);
   assert.match(faq, /href="https:\/\/github\.com\/underwoodpeter\/lifedeck-platform\/security\/advisories\/new"/);
   for (const f of html) assert.match(read(f), /<nav[^>]*>.*<a href="\/faq\/"[^>]*>FAQ<\/a>/s, path.relative(DIST, f));
 });
