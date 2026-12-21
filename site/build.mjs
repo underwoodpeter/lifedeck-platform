@@ -18,6 +18,11 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "..");
 const OUT = path.join(HERE, "dist");
 const SITE = JSON.parse(fs.readFileSync(path.join(HERE, "site.json"), "utf8"));
+// The interactive demo: "live" only once it is deployed and has passed live acceptance; until
+// then every {{demo}}…{{coming-soon}}…{{/demo}} block shows its coming-soon text, and no page
+// links to the demo.
+if (!["live", "coming-soon"].includes(SITE.demo)) throw new Error('site.json: "demo" must be "live" or "coming-soon"');
+const demoBlocks = md => md.replace(/\{\{demo\}\}([\s\S]*?)\{\{coming-soon\}\}([\s\S]*?)\{\{\/demo\}\}/g, (_, live, soon) => SITE.demo === "live" ? live : soon);
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function parse(file) {
@@ -82,7 +87,7 @@ ${html}
 }
 
 function body(md) {
-  return md.replace(/\{\{include ([\w./-]+)\}\}/g, (_, f) => {
+  return demoBlocks(md).replace(/\{\{include ([\w./-]+)\}\}/g, (_, f) => {
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     return src.replace(/^# .*\n+/, "");                    // the page has its own title
   }).replace(/\{\{articles\}\}/g, () => articles.length
