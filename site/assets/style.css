@@ -27,7 +27,7 @@ ul, ol { padding-left: 24px; }
 li { margin: 6px 0; }
 a { color: var(--link); text-underline-offset: 2px; }
 a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 pre { background: var(--panel); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
 blockquote { border-left: 3px solid var(--line); padding-left: 14px; color: var(--muted); }
