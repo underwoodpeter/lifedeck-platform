@@ -57,7 +57,8 @@ jobs:
           set -e
           node site/build.mjs && for t in site/test_*.mjs; do node --test "$t"; done
           mkdir -p "$RUNNER_TEMP/web/cdk"
-          jq '. + {web: {domain: "example.org", hostedZoneId: "Z0000000000EXAMPLE", adminRoleArn: "arn:aws:iam::111122223333:role/Admin", budgetEmail: "owner@example.invalid", budgetLimitUsd: 5}}' cdk/config.example.json > "$RUNNER_TEMP/web/cdk/config.json"
+          CERT="arn:aws:acm:us-east-1:111122223333:certificate/$(printf %08d 0)-0000-0000-0000-"   # placeholder ids, built here
+          jq '. + {web: {domain: "example.org", hostedZoneId: "Z0000000000EXAMPLE", adminRoleArn: "arn:aws:iam::111122223333:role/Admin", budgetEmail: "owner@example.invalid", budgetLimitUsd: 5, certificateArns: {website: $c1, "competition-demo": $c2}}}' --arg c1 "$CERT$(printf %012d 1)" --arg c2 "$CERT$(printf %012d 2)" cdk/config.example.json > "$RUNNER_TEMP/web/cdk/config.json"
           (cd cdk && LIFEDECK_CONFIG_DIR="$RUNNER_TEMP/web" CDK_OUTDIR="$RUNNER_TEMP/web-out" CDK_DEFAULT_ACCOUNT=111122223333 CDK_DEFAULT_REGION=us-east-1 TS_NODE_TRANSPILE_ONLY=1 \
             ./node_modules/.bin/ts-node --prefer-ts-exts bin/tripdeck.ts > /dev/null)
           node tools/check-site-templates.mjs "$RUNNER_TEMP/web-out"

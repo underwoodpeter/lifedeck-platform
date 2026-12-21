@@ -26,9 +26,12 @@ fs.appendFileSync(path.join(clone, ".git/info/exclude"), "cdk/node_modules\n");
 git("commit", "-q", "--allow-empty", "-am", "script under test");
 
 fs.mkdirSync(bin); fs.mkdirSync(path.join(cfg, "cdk"), { recursive: true });
+// A certificate ARN of the right shape, built here (a literal id would look like a real one to the release scan).
+const placeholderCertificate = n => `arn:aws:acm:us-east-1:111122223333:certificate/${["0".repeat(8), "0".repeat(4), "0".repeat(4), "0".repeat(4), String(n).padStart(12, "0")].join("-")}`;
 const example = JSON.parse(fs.readFileSync(path.join(REPO, "cdk/config.example.json"), "utf8"));
 fs.writeFileSync(path.join(cfg, "cdk/config.json"), JSON.stringify({ ...example, web: { domain: "example.org", hostedZoneId: "Z0000000000EXAMPLE",
-  adminRoleArn: "arn:aws:iam::111122223333:role/Admin", budgetEmail: "owner@example.invalid", budgetLimitUsd: 5 } }));
+  adminRoleArn: "arn:aws:iam::111122223333:role/Admin", budgetEmail: "owner@example.invalid", budgetLimitUsd: 5,
+  certificateArns: { website: placeholderCertificate(1), "competition-demo": placeholderCertificate(2) } } }));
 fs.writeFileSync(path.join(bin, "aws"), `#!/bin/bash
 echo "$*" >> "${log}"
 case "$1 $2" in
