@@ -23,6 +23,7 @@ import * as path         from "path";
 // isolatedSite() below. The general demo's path is untouched.
 export interface IsolatedSiteOptions {
   domainNames: string[];                 // first is primary; the certificate covers all
+  certificateArn: string;                // the site's certificate, from LifeDeckWebAccessStack (exact ARN)
   hostedZoneId: string; hostedZoneName: string;
   contentSecurityPolicy: string;
   spa?: boolean;                         // every unknown path serves /index.html (an app)
@@ -107,8 +108,9 @@ export class LifeDeckDemoStack extends cdk.Stack {
   // ── An isolated static site in a shared account ──────────────────────────
   // Only: one private, versioned bucket with a fixed, account-scoped name; one CloudFront
   // distribution (origin access control, HTTPS only, the cheapest price class) with a
-  // response-headers policy (HSTS, CSP, no framing, no referrer); a certificate and alias
-  // records for its own domain names in an existing hosted zone; for a website, a CloudFront
+  // response-headers policy (HSTS, CSP, no framing, no referrer) and the site's certificate (by
+  // ARN, from LifeDeckWebAccessStack); alias records for its own domain names in an existing
+  // hosted zone; for a website, a CloudFront
   // Function for directory indexes and the redirect to the primary name. No access logs (no
   // visitor data is collected), no IAM role, no Lambda, no auto-delete helper (deleting means
   // emptying the bucket first, deliberately). Every resource that takes tags is tagged
@@ -125,10 +127,9 @@ export class LifeDeckDemoStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
     const zone = route53.HostedZone.fromHostedZoneAttributes(this, "Zone", { hostedZoneId: o.hostedZoneId, zoneName: o.hostedZoneName });
-    const certificate = new acm.Certificate(this, "Certificate", {
-      domainName: o.domainNames[0], subjectAlternativeNames: o.domainNames.slice(1),
-      validation: acm.CertificateValidation.fromDns(zone),
-    });
+    // The certificate is LifeDeckWebAccessStack's (administrator-deployed), referenced by ARN:
+    // this stack and its roles create, tag and delete no certificate.
+    const certificate = acm.Certificate.fromCertificateArn(this, "Certificate", o.certificateArn);
     const headers = new cloudfront.ResponseHeadersPolicy(this, "SecurityHeaders", {
       responseHeadersPolicyName: `lifedeck-${site}-security-headers`,
       securityHeadersBehavior: {

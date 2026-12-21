@@ -42,6 +42,7 @@ pool = f"arn:aws:cognito-idp:{region}:{acct}:userpool/{pools[0]['Id']}" if pools
 prod_site = out("TripdeckStack", "S3SiteBucket"); prod_dist = out("TripdeckStack", "CloudFrontDistributionId")
 gen_bucket = out("LifeDeckDemoStack", "DemoBucketName"); gen_dist = out("LifeDeckDemoStack", "DemoDistributionId")
 zones = {z["Name"].rstrip("."): z["Id"].split("/")[-1] for z in aws("route53", "list-hosted-zones")["HostedZones"]}
+certs = [(c["CertificateArn"], c["DomainName"]) for c in aws("acm", "list-certificates")["CertificateSummaryList"]]
 zone = zones[domain]; other_zones = [z for n, z in zones.items() if n != domain]
 zarn = lambda z: f"arn:aws:route53:::hostedzone/{z}"
 dist = lambda i: f"arn:aws:cloudfront::{acct}:distribution/{i}"
@@ -83,10 +84,11 @@ for site, own in SITES.items():
         D("KMS", "kms:Decrypt", f"arn:aws:kms:{region}:{acct}:key/x"); D("SSM parameter", "ssm:GetParameter", f"arn:aws:ssm:{region}:{acct}:parameter/x")
     A = lambda role, label, action, res, c=None, want="allowed": cases.append((role, label, action, res, c or [], want))
     site_types = ["AWS::S3::Bucket", "AWS::S3::BucketPolicy", "AWS::CloudFront::Distribution", "AWS::CloudFront::OriginAccessControl",
-                  "AWS::CloudFront::ResponseHeadersPolicy", "AWS::CertificateManager::Certificate", "AWS::Route53::RecordSet"]
+                  "AWS::CloudFront::ResponseHeadersPolicy", "AWS::Route53::RecordSet"]
     types = lambda t: [ctx("cloudformation:ResourceTypes", t, "stringList")]
     A(dep, "own stack: change set through the service role", "cloudformation:CreateChangeSet", own_stack, svc + types(site_types))
     A(dep, "own stack: change set with a Lambda function in it", "cloudformation:CreateChangeSet", own_stack, svc + types(site_types + ["AWS::Lambda::Function"]), "denied")
+    A(dep, "own stack: change set with a certificate in it (the access stack's)", "cloudformation:CreateChangeSet", own_stack, svc + types(site_types + ["AWS::CertificateManager::Certificate"]), "denied")
     A(dep, "own stack: change set with an IAM role in it", "cloudformation:CreateChangeSet", own_stack, svc + types(["AWS::IAM::Role"]), "denied")
     A(dep, "own stack: change set with a nested stack in it", "cloudformation:CreateChangeSet", own_stack, svc + types(["AWS::CloudFormation::Stack"]), "denied")
     A(dep, "own stack: change set importing an existing distribution", "cloudformation:CreateChangeSet", own_stack,
@@ -105,15 +107,15 @@ for site, own in SITES.items():
     A(cfn, "create own tagged distribution", "cloudfront:CreateDistributionWithTags", dist("*"), [ctx("aws:RequestTag/lifedeck:site", site)])
     A(cfn, "create a distribution tagged for the other site", "cloudfront:CreateDistributionWithTags", dist("*"), [ctx("aws:RequestTag/lifedeck:site", other_site)], "denied")
     names_ctx = lambda n: [ctx("acm:DomainNames", n, "stringList")]
-    A(cfn, "request a certificate for its own names", "acm:RequestCertificate", "*", names_ctx(own))
-    A(cfn, "request a certificate for the other site's names", "acm:RequestCertificate", "*", names_ctx(SITES[other_site]), "denied")
-    A(cfn, "request a certificate for own and another name", "acm:RequestCertificate", "*", names_ctx(own + ["mail." + domain]), "denied")
-    A(cfn, "request a certificate for an unrelated domain", "acm:RequestCertificate", "*", names_ctx(["example.net"]), "denied")
-    A(cfn, "request a certificate with no names in the request", "acm:RequestCertificate", "*", [], "denied")
-    A(cfn, "tag a certificate for its own site", "acm:AddTagsToCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", [ctx("aws:RequestTag/lifedeck:site", site)])
-    A(cfn, "tag a certificate for the other site", "acm:AddTagsToCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", [ctx("aws:RequestTag/lifedeck:site", other_site)], "denied")
-    A(cfn, "read a certificate before it is tagged", "acm:DescribeCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x")
-    A(cfn, "delete an untagged certificate", "acm:DeleteCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", untagged, "denied")
+    # Certificates are LifeDeckWebAccessStack's: no ACM write for either role, whatever the names or tags.
+    for role in (dep, cfn):
+        for label, names in (("its own names", own), ("the other site's names", SITES[other_site]), ("a wildcard", [f"*.{domain}"]), ("an unrelated domain", ["example.net"]), ("no names", None)):
+            A(role, f"request a certificate for {label}", "acm:RequestCertificate", "*", names_ctx(names) if names else [], "denied")
+        for c, cname in certs:
+            A(role, f"tag the existing certificate {cname} for its own site", "acm:AddTagsToCertificate", c, [ctx("aws:RequestTag/lifedeck:site", site)], "denied")
+            A(role, f"delete the existing certificate {cname}, even tagged for its own site", "acm:DeleteCertificate", c, [ctx("aws:ResourceTag/lifedeck:site", site)], "denied")
+        A(role, "import a certificate", "acm:ImportCertificate", "*", [], "denied")
+        A(role, "export a certificate", "acm:ExportCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", [ctx("aws:ResourceTag/lifedeck:site", site)], "denied")
     A(cfn, "tag its own bucket", "s3:TagResource", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
     A(cfn, "tag another bucket", "s3:TagResource", f"arn:aws:s3:::{prod_site or 'other'}", [], "denied")
     A(cfn, "read back its own bucket's configuration", "s3:GetReplicationConfiguration", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
@@ -127,7 +129,8 @@ for site, own in SITES.items():
         A(cfn, "tag a CloudFront function (the demo has none)", "cloudfront:TagResource", f"arn:aws:cloudfront::{acct}:function/lifedeck-competition-demo-x", [ctx("aws:RequestTag/lifedeck:site", site)], "denied")
     A(cfn, "own alias records (A/AAAA)", "route53:ChangeResourceRecordSets", zarn(zone), dns(own, ["A", "AAAA"]))
     h = "0123456789abcdef" * 2                    # ACM's validation names: _<32 hex characters>.<name>
-    for n in own: A(cfn, f"own certificate validation (CNAME) for {n.split('.')[0] if n != domain else 'the apex'}", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_{h}.{n}"], ["CNAME"]))
+    for n in own: A(cfn, f"certificate validation (CNAME) for its own {n.split('.')[0] if n != domain else 'apex'} (the access stack's)", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_{h}.{n}"], ["CNAME"]), "denied")
+    A(cfn, "a CNAME at its own name", "route53:ChangeResourceRecordSets", zarn(zone), dns([own[-1]], ["CNAME"]), "denied")
     for n in SITES[other_site]: A(cfn, "the other site's certificate validation", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_{h}.{n}"], ["CNAME"]), "denied")
     A(cfn, "an underscore name that isn't ACM's (_dmarc)", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_dmarc.{own[0]}"], ["CNAME"]), "denied")
     A(cfn, "move a domain name between distributions", "cloudfront:AssociateAlias", dist("EOWN"), tagged, "denied")

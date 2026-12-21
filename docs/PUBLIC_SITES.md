@@ -9,7 +9,7 @@ Two static sites, each in its own isolated stack, sharing an AWS account with Li
 
 Both are created only when the private configuration has a `web` section (domain, hosted zone, administrator role, budget email), so nothing account-specific is in the code. A third stack, `LifeDeckWebAccessStack`, holds the deployment roles and the budget.
 
-Each site is built, planned, deployed, updated, rolled back and deleted on its own: its own release tags, its own stack, bucket, distribution, certificate and DNS names, and its own deployment roles. Neither site's stack refers to the other or to any LifeDeck production resource.
+Each site is built, planned, deployed, updated, rolled back and deleted on its own: its own release tags, its own stack, bucket, distribution, certificate (held by the access stack) and DNS names, and its own deployment roles. Neither site's stack refers to the other or to any LifeDeck production resource.
 
 ## The website
 - **Pages:** Markdown in `site/pages/`, articles in `site/articles/`, showcases in `site/showcases/` (see its README). A small dependency-free renderer escapes everything and renders only safe links.
@@ -33,7 +33,7 @@ Each site is built, planned, deployed, updated, rolled back and deleted on its o
   - origin access control, read-only (`s3:GetObject`);
   - HTTPS only (TLS 1.2+), the cheapest price class;
   - a response-headers policy: Content Security Policy, HSTS (a year, subdomains), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `Cross-Origin-Opener-Policy: same-origin`.
-- **Certificate and DNS:** an ACM certificate validated through DNS in the existing hosted zone, and A/AAAA alias records for the site's own names.
+- **Certificate and DNS:** the site's ACM certificate is created, DNS-validated and kept for renewal by `LifeDeckWebAccessStack` (administrator-deployed), and the site's stack references it only by its exact ARN (private configuration `web.certificateArns`). The site's stack adds only A/AAAA alias records for its own names.
 - **Website only:** a CloudFront Function (`cdk/lib/site-viewer-request.js`, the template must hold exactly that file) does two things and nothing else:
   1. a request for any other host name (`www.`, the distribution's own `*.cloudfront.net` name) gets a 301 to the same path on the primary name;
   2. directory indexes: `/page/` is served from `/page/index.html`, and `/page` gets a 301 to `/page/`.
@@ -57,9 +57,9 @@ The sites are never deployed through the CDK bootstrap roles, whose execution ro
   It may change no DNS and no certificate itself, and it may never import an existing resource into its stack.
 - **`lifedeck-<site>-cfn`:** CloudFormation's service role for that stack. It may:
   - create and change its own bucket (by name);
-  - create and change distributions and certificates tagged for its own site;
+  - create and change distributions tagged for its own site;
   - manage its named CloudFront Function, origin access controls and response-headers policies (which can't carry tags);
-  - write DNS records in the one hosted zone, limited to its own names (`A`, `AAAA`) and ACM's validation records for them (`CNAME`, `_<32 characters>.<own name>`).
+  - write DNS records in the one hosted zone, limited to its own names and to `A` and `AAAA` records.
 - **Explicit denies, on both roles:**
   - every other bucket, stack, distribution, certificate and hosted zone, including the other site's;
   - moving a domain name between distributions (`cloudfront:AssociateAlias`);
@@ -72,18 +72,8 @@ The sites are never deployed through the CDK bootstrap roles, whose execution ro
 **What IAM alone can't tell apart (residuals):**
 - **Untaggable CloudFront parts.** Origin access controls and response-headers policies carry no tags and are named by generated ids, so the service role may change any of them in the account. It is used only by CloudFormation for its own stack. CloudFormation acts only on that stack's resources, and the deployer can't import an existing resource or create another stack.
 - **The site's own bucket policy.** The service role may change its own bucket's policy and public-access settings, and the account has no account-wide Block Public Access. Only a deliberately changed template could make the bucket public, and the template check refuses a policy that allows more than CloudFront reading objects.
-- **First deployment (happened, 2026-12-21).** The first website change set failed and rolled back cleanly:
-  - CloudFormation requests a certificate untagged and tags it afterwards, so a tag condition on the request could never match;
-  - it tags a CloudFront Function with the stack's tags.
-
-  The service roles were then corrected from the resource types' own handler permissions (`aws cloudformation describe-type`):
-  - certificate requests are limited to the site's own domain names (`acm:DomainNames`);
-  - tagging is limited to the site's own tag value;
-  - reading certificates is allowed before they're tagged; deleting still needs the site's tag;
-  - the function's own tags are allowed by its name;
-  - the bucket's tagging API and configuration read-back are allowed;
-  - `route53:ListHostedZones` is allowed, read-only.
-- **Certificate tagging and reading.** The service role may add its own site's tag to *any* certificate, and read any certificate, because ACM can't tell a new certificate from an existing one at that point. Only CloudFormation acting on this stack's own certificate uses this. ACM also refuses to delete a certificate that a distribution is using.
+- **First deployment (happened, 2026-12-21).** The first website change set failed and rolled back cleanly. CloudFormation requests a certificate untagged and tags it afterwards, and it tags a CloudFront Function with the stack's tags. The roles were then corrected from the resource types' own handler permissions (`aws cloudformation describe-type`): the function's own tags by its name, the bucket's tagging API and configuration read-back, and `route53:ListHostedZones` (read-only).
+- **Certificates are not the site roles' (2026-12-21).** Tag-scoped certificate permissions can't be made safe, because ACM can't tell a newly requested certificate from an existing one when it is tagged. With them, IAM let either role tag any of the account's existing certificates for its own site, then delete it. The simulator confirmed this for all nine existing certificates; in practice only CloudFormation, acting on its own stack's resources, used the role. So the certificates moved to `LifeDeckWebAccessStack`, and every ACM write is explicitly denied to both roles of both sites. The simulator checks every existing certificate in the account.
 - **The simulator's blind spot.** IAM's policy simulator can't evaluate `cloudfront:CreateFunction` (it returns implicitDeny under any policy). The function's creation is checked by the deployment itself, and its tagging by the simulator.
 
 **Evidence:**
@@ -97,16 +87,18 @@ G="python3 <lifedeck-private>/tools/aws-guard/aws_guard.py run production-admin 
 export LIFEDECK_CONFIG_DIR=<private configuration with "web">
 ```
 
-**1. Access stack (IAM roles and the budget), by the administrator, once:**
+**1. Access stack (IAM roles, the two certificates and the budget), by the administrator:**
 ```
 $G aws cloudformation create-change-set --stack-name LifeDeckWebAccessStack --change-set-name lifedeck-web-access-<UTC time> \
   --change-set-type CREATE --template-body file://<cdk.out>/LifeDeckWebAccessStack.template.json --capabilities CAPABILITY_NAMED_IAM
-$G aws cloudformation describe-change-set --stack-name LifeDeckWebAccessStack --change-set-name <name>   # review: 4 roles, 4 policies, 1 budget
+$G aws cloudformation describe-change-set --stack-name LifeDeckWebAccessStack --change-set-name <name>   # review: 4 roles, 4 policies, 2 certificates, 1 budget
 $G aws cloudformation execute-change-set --stack-name LifeDeckWebAccessStack --change-set-name <name>
 ```
 - **Update:** the same, with `--change-set-type UPDATE`.
 - **Roll back:** CloudFormation rolls back a failed change set by itself. For an earlier policy, plan and execute the earlier template.
 - **Delete:** only after both site stacks are deleted, because each site's stack needs its service role to be deleted: `$G aws cloudformation delete-stack --stack-name LifeDeckWebAccessStack`.
+
+Once the certificates are issued, copy the access stack's `WebsiteCertificateArn` and `CompetitionDemoCertificateArn` outputs into the private configuration as `web.certificateArns.website` and `web.certificateArns["competition-demo"]`. A site's stack isn't synthesized, and so can't be planned, until its ARN is there.
 
 **2. Each site, as its deployer, from a checkout of its release tag:**
 ```
@@ -117,7 +109,7 @@ $G tools/deploy-site.sh <website|competition-demo> upload           # build from
 - `plan` and `upload` refuse anything but a clean checkout at an annotated `site-v*` or `competition-demo-v*` tag, and `plan` refuses a template with any other resource type. `node --test tools/test_deploy_site.mjs` checks this offline.
 - **Roll back content:** check out the previous release tag and `upload`. Bucket versions also keep 90 days of history.
 - **Roll back infrastructure:** CloudFormation rolls back a failed change set by itself. For an earlier template, `plan` and `execute` from an earlier tag.
-- **Delete:** `deploy-site.sh <site> delete` empties the bucket (every version) and deletes the stack through its service role, including its certificate and DNS records.
+- **Delete:** `deploy-site.sh <site> delete` empties the bucket (every version) and deletes the stack through its service role, including its DNS records. The certificate stays, with the access stack.
 
 Neither site touches the general demo or LifeDeck production.
 
