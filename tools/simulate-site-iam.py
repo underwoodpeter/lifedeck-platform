@@ -104,7 +104,27 @@ for site, own in SITES.items():
     A(cfn, "create own bucket", "s3:CreateBucket", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
     A(cfn, "create own tagged distribution", "cloudfront:CreateDistributionWithTags", dist("*"), [ctx("aws:RequestTag/lifedeck:site", site)])
     A(cfn, "create a distribution tagged for the other site", "cloudfront:CreateDistributionWithTags", dist("*"), [ctx("aws:RequestTag/lifedeck:site", other_site)], "denied")
-    A(cfn, "request own tagged certificate", "acm:RequestCertificate", "*", [ctx("aws:RequestTag/lifedeck:site", site)])
+    names_ctx = lambda n: [ctx("acm:DomainNames", n, "stringList")]
+    A(cfn, "request a certificate for its own names", "acm:RequestCertificate", "*", names_ctx(own))
+    A(cfn, "request a certificate for the other site's names", "acm:RequestCertificate", "*", names_ctx(SITES[other_site]), "denied")
+    A(cfn, "request a certificate for own and another name", "acm:RequestCertificate", "*", names_ctx(own + ["mail." + domain]), "denied")
+    A(cfn, "request a certificate for an unrelated domain", "acm:RequestCertificate", "*", names_ctx(["example.net"]), "denied")
+    A(cfn, "request a certificate with no names in the request", "acm:RequestCertificate", "*", [], "denied")
+    A(cfn, "tag a certificate for its own site", "acm:AddTagsToCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", [ctx("aws:RequestTag/lifedeck:site", site)])
+    A(cfn, "tag a certificate for the other site", "acm:AddTagsToCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", [ctx("aws:RequestTag/lifedeck:site", other_site)], "denied")
+    A(cfn, "read a certificate before it is tagged", "acm:DescribeCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x")
+    A(cfn, "delete an untagged certificate", "acm:DeleteCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", untagged, "denied")
+    A(cfn, "tag its own bucket", "s3:TagResource", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
+    A(cfn, "tag another bucket", "s3:TagResource", f"arn:aws:s3:::{prod_site or 'other'}", [], "denied")
+    A(cfn, "read back its own bucket's configuration", "s3:GetReplicationConfiguration", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
+    A(cfn, "list hosted zones (read-only)", "route53:ListHostedZones", "*")
+    A(cfn, "tag another application's CloudFront function", "cloudfront:TagResource", f"arn:aws:cloudfront::{acct}:function/wanderbooks-router", [ctx("aws:RequestTag/lifedeck:site", site)], "denied")
+    # cloudfront:CreateFunction itself can't be checked here: IAM's simulator returns implicitDeny for
+    # it under any policy, even cloudfront:* on * (found 2026-12-21). Its tagging can.
+    if site == "website":
+        A(cfn, "tag its own CloudFront function", "cloudfront:TagResource", f"arn:aws:cloudfront::{acct}:function/lifedeck-website-viewer-request", [ctx("aws:RequestTag/lifedeck:site", site)])
+    else:
+        A(cfn, "tag a CloudFront function (the demo has none)", "cloudfront:TagResource", f"arn:aws:cloudfront::{acct}:function/lifedeck-competition-demo-x", [ctx("aws:RequestTag/lifedeck:site", site)], "denied")
     A(cfn, "own alias records (A/AAAA)", "route53:ChangeResourceRecordSets", zarn(zone), dns(own, ["A", "AAAA"]))
     h = "0123456789abcdef" * 2                    # ACM's validation names: _<32 hex characters>.<name>
     for n in own: A(cfn, f"own certificate validation (CNAME) for {n.split('.')[0] if n != domain else 'the apex'}", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"_{h}.{n}"], ["CNAME"]))

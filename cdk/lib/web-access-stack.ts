@@ -94,6 +94,10 @@ export class WebAccessStack extends cdk.Stack {
       cfn.addToPolicy(new iam.PolicyStatement({ sid, actions, resources, ...(conditions ? { conditions } : {}) }));
     allow("SiteBucket", ["s3:CreateBucket", "s3:DeleteBucket", "s3:ListBucket", "s3:GetBucket*", "s3:PutBucket*", "s3:DeleteBucketPolicy",
       "s3:GetEncryptionConfiguration", "s3:PutEncryptionConfiguration", "s3:GetLifecycleConfiguration", "s3:PutLifecycleConfiguration"], [bucket]);
+    // CloudFormation's S3 handler tags the bucket through the tagging API and reads its whole
+    // configuration back after creating it (the AWS::S3::Bucket schema's create/read permissions).
+    allow("SiteBucketTagsAndReadBack", ["s3:TagResource", "s3:UntagResource", "s3:ListTagsForResource", "s3:GetAccelerateConfiguration", "s3:GetAnalyticsConfiguration",
+      "s3:GetInventoryConfiguration", "s3:GetMetricsConfiguration", "s3:GetReplicationConfiguration", "s3:GetIntelligentTieringConfiguration"], [bucket]);
     allow("CreateTaggedDistribution", ["cloudfront:CreateDistribution", "cloudfront:CreateDistributionWithTags", "cloudfront:TagResource"], [distributions], tagging);
     allow("ManageTaggedDistribution", ["cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:UpdateDistribution", "cloudfront:DeleteDistribution",
       "cloudfront:ListTagsForResource", "cloudfront:UntagResource"], [distributions], tagged);
@@ -104,13 +108,21 @@ export class WebAccessStack extends cdk.Stack {
       "cloudfront:UpdateResponseHeadersPolicy", "cloudfront:DeleteResponseHeadersPolicy", "cloudfront:ListResponseHeadersPolicies"],
       [`arn:aws:cloudfront::${acct}:origin-access-control/*`, `arn:aws:cloudfront::${acct}:response-headers-policy/*`]);
     if (p.viewerFunction) allow("SiteFunction", ["cloudfront:CreateFunction", "cloudfront:UpdateFunction", "cloudfront:PublishFunction", "cloudfront:DeleteFunction",
-      "cloudfront:DescribeFunction", "cloudfront:GetFunction"], [`arn:aws:cloudfront::${acct}:function/lifedeck-${site}-*`]);
-    allow("RequestTaggedCertificate", ["acm:RequestCertificate", "acm:AddTagsToCertificate"], ["*"], tagging);
-    allow("ManageTaggedCertificate", ["acm:DescribeCertificate", "acm:DeleteCertificate", "acm:ListTagsForCertificate", "acm:GetCertificate"], [certificates], tagged);
+      "cloudfront:DescribeFunction", "cloudfront:GetFunction", "cloudfront:TagResource", "cloudfront:UntagResource", "cloudfront:ListTagsForResource"],
+      [`arn:aws:cloudfront::${acct}:function/lifedeck-${site}-*`]);   // CloudFormation tags the function with the stack's tags
+    // CloudFormation requests the certificate untagged, then tags and describes it: the request is
+    // scoped to this site's own domain names, the tags to this site's value, and only reading is
+    // allowed before the tag is there. Deleting stays limited to certificates tagged for this site.
+    allow("RequestOwnNamesCertificate", ["acm:RequestCertificate"], ["*"],
+      { "ForAllValues:StringEquals": { "acm:DomainNames": p.domainNames }, Null: { "acm:DomainNames": "false" } });
+    allow("TagCertificateForThisSite", ["acm:AddTagsToCertificate"], [certificates], tagging);
+    allow("ReadCertificates", ["acm:DescribeCertificate", "acm:ListTagsForCertificate"], [certificates]);
+    allow("ManageTaggedCertificate", ["acm:DeleteCertificate", "acm:GetCertificate"], [certificates], tagged);
     allow("SiteDnsRecords", ["route53:ChangeResourceRecordSets"], [zoneArn], {
       "ForAllValues:StringLike": { "route53:ChangeResourceRecordSetsNormalizedRecordNames": names },
       "ForAllValues:StringEquals": { "route53:ChangeResourceRecordSetsRecordTypes": ["A", "AAAA", "CNAME"] } });
     allow("ReadZone", ["route53:GetHostedZone", "route53:ListResourceRecordSets"], [zoneArn]);
+    allow("ListZones", ["route53:ListHostedZones"], ["*"]);   // read-only; the record-set handler lists zones
     allow("DnsChangeStatus", ["route53:GetChange"], ["arn:aws:route53:::change/*"]);
     for (const s of shared) cfn.addToPolicy(s);
     cfn.addToPolicy(new iam.PolicyStatement({ sid: "DenyIam", effect: iam.Effect.DENY, actions: ["iam:*"], resources: ["*"] }));

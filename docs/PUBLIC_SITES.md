@@ -72,7 +72,19 @@ The sites are never deployed through the CDK bootstrap roles, whose execution ro
 **What IAM alone can't tell apart (residuals):**
 - **Untaggable CloudFront parts.** Origin access controls and response-headers policies carry no tags and are named by generated ids, so the service role may change any of them in the account. It is used only by CloudFormation for its own stack. CloudFormation acts only on that stack's resources, and the deployer can't import an existing resource or create another stack.
 - **The site's own bucket policy.** The service role may change its own bucket's policy and public-access settings, and the account has no account-wide Block Public Access. Only a deliberately changed template could make the bucket public, and the template check refuses a policy that allows more than CloudFront reading objects.
-- **First deployment.** CloudFront and ACM may need a read permission at creation that the simulator can't reveal. A missing permission fails the change set, and CloudFormation rolls back. Any addition is reviewed like any other change.
+- **First deployment (happened, 2026-12-21).** The first website change set failed and rolled back cleanly:
+  - CloudFormation requests a certificate untagged and tags it afterwards, so a tag condition on the request could never match;
+  - it tags a CloudFront Function with the stack's tags.
+
+  The service roles were then corrected from the resource types' own handler permissions (`aws cloudformation describe-type`):
+  - certificate requests are limited to the site's own domain names (`acm:DomainNames`);
+  - tagging is limited to the site's own tag value;
+  - reading certificates is allowed before they're tagged; deleting still needs the site's tag;
+  - the function's own tags are allowed by its name;
+  - the bucket's tagging API and configuration read-back are allowed;
+  - `route53:ListHostedZones` is allowed, read-only.
+- **Certificate tagging and reading.** The service role may add its own site's tag to *any* certificate, and read any certificate, because ACM can't tell a new certificate from an existing one at that point. Only CloudFormation acting on this stack's own certificate uses this. ACM also refuses to delete a certificate that a distribution is using.
+- **The simulator's blind spot.** IAM's policy simulator can't evaluate `cloudfront:CreateFunction` (it returns implicitDeny under any policy). The function's creation is checked by the deployment itself, and its tagging by the simulator.
 
 **Evidence:**
 - `cdk diff --method=template` of the three stacks shows additions only (never the default change-set method, which creates placeholder stacks).
