@@ -1,5 +1,5 @@
 // A small Markdown renderer for the website's own pages: headings, paragraphs, lists,
-// block quotes, fenced code, tables, emphasis, inline code and links. No dependencies.
+// block quotes, fenced code, tables, emphasis, inline code, links and same-origin images. No dependencies.
 // Everything is HTML-escaped first; only the constructs below produce markup, and only
 // http(s), relative and same-page links are rendered as links.
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -8,6 +8,9 @@ const safeHref = h => /^(https?:\/\/|\/|#)/.test(h) && !/["<>\s]/.test(h) ? h : 
 export function inline(text) {
   const codes = [];
   let s = esc(text).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  // Images: same-origin files only (/path/name.png|svg|jpg); anything else shows its alt text.
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) =>
+    /^\/[A-Za-z0-9_][A-Za-z0-9/_.-]*\.(png|svg|jpe?g)$/.test(src) && !src.includes("..") ? `<img src="${src}" alt="${alt}" loading="lazy">` : alt);
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => {
     const h = safeHref(href.replace(/&amp;/g, "&"));
     if (!h) return label;

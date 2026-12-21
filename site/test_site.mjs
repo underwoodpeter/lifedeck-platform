@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import { render, inline } from "./md.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -27,7 +28,7 @@ test("renderer escapes HTML and renders only safe links", () => {
 });
 
 test("the pages, the first showcase and the 404 page are built", () => {
-  for (const p of ["index.html", "principles/index.html", "security/index.html", "articles/index.html", "showcases/index.html", "showcases/openclaw/index.html", "404.html", "style.css", "favicon.svg", "build-info.json"])
+  for (const p of ["index.html", "principles/index.html", "security/index.html", "articles/index.html", "showcases/index.html", "showcases/openclaw/index.html", "projects/index.html", "projects/lifedeck-admin/index.html", "404.html", "style.css", "favicon.svg", "build-info.json"])
     assert.ok(fs.existsSync(path.join(DIST, p)), p);
   assert.ok(!fs.existsSync(path.join(DIST, "architecture")), "architecture is deferred");
 });
@@ -140,3 +141,34 @@ test("historical records are frozen: a changed or unlocked record stops the buil
     assert.match(build(), /has changed since it was published/);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test("projects: a section for companion projects; LifeDeck Admin with its screenshots, diagram, security limits, source and versioned download", () => {
+  const idx = page("projects/index.html");
+  assert.match(idx, /aria-current="page">Projects/);
+  assert.match(idx, /href="\/projects\/lifedeck-admin\/"/);
+  for (const f of html) assert.match(read(f), /<a href="\/projects\/"/, path.relative(DIST, f));       // in every page's navigation
+  const p = page("projects/lifedeck-admin/index.html");
+  for (const img of ["/projects/lifedeck-admin/screenshots/dashboard.png", "/projects/lifedeck-admin/screenshots/sign-in.png", "/projects/lifedeck-admin/architecture.svg"]) {
+    assert.ok(p.includes(`<img src="${img}" alt="`), img); assert.ok(fs.existsSync(path.join(DIST, img)), img);
+  }
+  assert.match(p, /synthetic accounts and sessions/);
+  assert.match(p, /Processes running as your macOS user are inside the trust boundary/);
+  assert.match(p, /Apple Passwords/); assert.match(p, /one-time-code field/);
+  assert.match(p, /href="https:\/\/github\.com\/underwoodpeter\/lifedeck-admin"/);
+  assert.match(p, /MIT/); assert.match(p, /Peter Underwood — Founder and Architect of LifeDeck/);
+  // The download is the file the page names, byte for byte.
+  const zip = path.join(DIST, "projects/lifedeck-admin/downloads/lifedeck-admin-1.0.0.zip");
+  const sha = require_sha(zip);
+  assert.ok(p.includes(sha), "the page states the download's SHA-256");
+  // The diagram is an image with nothing that runs or styles from inside (the site's CSP has no inline styles).
+  const svg = read(path.join(DIST, "projects/lifedeck-admin/architecture.svg"));
+  assert.ok(!/<script|<style|style=|on\w+=|<foreignObject|href="http/i.test(svg), "the diagram is inert");
+});
+
+test("images are same-origin files only", () => {
+  assert.equal(inline("![a](/x/y.png)"), '<img src="/x/y.png" alt="a" loading="lazy">');
+  for (const bad of ["![a](https://example.org/x.png)", "![a](/x/../y.png)", "![a](javascript:x.png)", "![a](/x/y.html)", "![a](//example.org/x.png)"])
+    assert.ok(!/<img/.test(inline(bad)), bad);
+});
+
+function require_sha(f) { return crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); }

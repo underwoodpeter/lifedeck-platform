@@ -44,3 +44,5 @@ footer p { margin: 0 0 6px; }
 }
 .record { background: var(--panel); border-left: 3px solid var(--link); padding: 10px 14px; border-radius: 6px; font-size: 15px; }
 .record code { word-break: break-all; }
+main img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+main img[src*="/screenshots/"] { max-width: 300px; border-radius: 18px; margin: 0 12px 12px 0; vertical-align: top; }
