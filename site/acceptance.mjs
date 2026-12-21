@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT || "playwright");
 const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
-const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"]];
+const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"]];
 const results = [];
 const rec = (engine, view, name, ok, detail) => results.push({ engine, view, name, ok: !!ok, ...(detail ? { detail } : {}) });
 
@@ -33,7 +33,7 @@ async function run(engine, view) {
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
         rec(engine, `${view}/${scheme}`, `${name}: no horizontal scrolling`, fits);
         const nav = await page.locator("nav a").count();
-        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 6);
+        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 7);
         const broken = await page.evaluate(() => [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute("src")));
         rec(engine, `${view}/${scheme}`, `${name}: every image loads`, broken.length === 0, broken.length ? { broken } : null);
         await page.waitForTimeout(200);                       // the page's own console output first

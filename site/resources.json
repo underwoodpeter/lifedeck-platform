@@ -1,0 +1,55 @@
+{
+ "$comment": "The approved public LifeDeck URLs: the one place a public link is added, changed or retired. /resources/ is generated from it, pages link through {{link:<id>}}, and the build refuses any page linking to an external URL that isn't listed here. Only public, unauthenticated URLs belong here: never an API, console, private repository or endpoint. node site/check_links.mjs --online checks every entry before a release.",
+ "statuses": {
+  "published": "Published: released and usable today.",
+  "preview": "Preview: published, but interfaces and storage formats may still change.",
+  "frozen": "Frozen: preserved exactly as submitted; not updated.",
+  "planning": "Planning: a design document; nothing in it is implemented or scheduled."
+ },
+ "githubOwner": "underwoodpeter",
+ "publicRepositories": ["lifedeck-platform", "lifedeck-admin", "lifedeck-openclaw"],
+ "categories": [
+  { "id": "website", "title": "Website pages" },
+  { "id": "architecture", "title": "Architecture and principles" },
+  { "id": "repositories", "title": "Public GitHub repositories" },
+  { "id": "companions", "title": "Companion projects" },
+  { "id": "demonstrations", "title": "Demonstrations" },
+  { "id": "articles", "title": "Published articles", "source": "articles", "empty": "No articles have been published yet." },
+  { "id": "videos", "title": "Videos", "empty": "No videos have been published yet." },
+  { "id": "downloads", "title": "Release downloads" },
+  { "id": "security", "title": "Security reporting" }
+ ],
+ "resources": [
+  { "id": "home", "category": "website", "title": "Home", "url": "/", "status": "published", "description": "What LifeDeck is, and what it is not." },
+  { "id": "faq", "category": "website", "title": "Frequently asked questions", "url": "/faq/", "status": "published", "description": "Short answers, each saying what is published and what is still a design or a plan." },
+  { "id": "showcases", "category": "website", "title": "Showcases", "url": "/showcases/", "status": "published", "description": "Demonstrations, research projects and competition submissions built on the architecture." },
+  { "id": "projects", "category": "website", "title": "Projects", "url": "/projects/", "status": "published", "description": "Open-source companion projects, each in its own repository." },
+  { "id": "articles", "category": "website", "title": "Articles", "url": "/articles/", "status": "published", "description": "Published writing about LifeDeck." },
+  { "id": "resources", "category": "website", "title": "Resources", "url": "/resources/", "status": "published", "description": "This directory." },
+
+  { "id": "principles", "category": "architecture", "title": "Founding principles", "url": "/principles/", "status": "published", "description": "The seventeen principles every design decision is checked against." },
+  { "id": "security-model", "category": "architecture", "title": "Security and privacy model", "url": "/security/", "status": "published", "description": "How data, access, AI and automation are controlled, with the known limitations of the public release." },
+  { "id": "architecture", "category": "architecture", "title": "Architecture overview (README)", "url": "https://github.com/underwoodpeter/lifedeck-platform#architecture", "status": "preview", "description": "The components of an instance and how a request flows through them." },
+  { "id": "future-architecture", "category": "architecture", "title": "Future architecture", "url": "https://github.com/underwoodpeter/lifedeck-platform/blob/main/FUTURE_ARCHITECTURE.md", "status": "planning", "description": "The long-term architectural baseline: planning only." },
+  { "id": "public-sites", "category": "architecture", "title": "How this website is hosted", "url": "https://github.com/underwoodpeter/lifedeck-platform/blob/main/docs/PUBLIC_SITES.md", "status": "published", "description": "The isolated static hosting of lifedeckai.org and its demo." },
+
+  { "id": "repo-platform", "category": "repositories", "title": "lifedeck-platform", "url": "https://github.com/underwoodpeter/lifedeck-platform", "status": "preview", "description": "LifeDeck itself: the app, its infrastructure, the release tools and this website's source. MIT." },
+  { "id": "repo-admin", "category": "repositories", "title": "lifedeck-admin", "url": "https://github.com/underwoodpeter/lifedeck-admin", "status": "published", "description": "LifeDeck Admin, the iPhone/iPad companion app and its Mac backend. MIT." },
+  { "id": "repo-openclaw", "category": "repositories", "title": "lifedeck-openclaw", "url": "https://github.com/underwoodpeter/lifedeck-openclaw", "status": "frozen", "description": "The OpenClaw travel-readiness skill, its OpenShell policy and recorded evidence. MIT." },
+
+  { "id": "admin", "category": "companions", "title": "LifeDeck Admin 1.0.0", "url": "/projects/lifedeck-admin/", "status": "published", "description": "Signs in to MFA-protected AWS CLI sessions on your own Mac from an iPhone or iPad, with Face ID and Apple Passwords AutoFill." },
+
+  { "id": "demo", "category": "demonstrations", "title": "Interactive demo", "url": "https://demo.lifedeckai.org/", "status": "published", "description": "LifeDeck's interface on a synthetic household, running entirely in your browser: no sign-in, backend or AI call." },
+  { "id": "openclaw", "category": "demonstrations", "title": "OpenClaw travel readiness", "url": "/showcases/openclaw/", "status": "frozen", "description": "A competition submission: an agent that checks a family's trip readiness as a read-only guest, confined by NVIDIA OpenShell." },
+  { "id": "openclaw-source", "category": "demonstrations", "title": "OpenClaw submission source (tag challenge-demo)", "url": "https://github.com/underwoodpeter/lifedeck-openclaw/tree/challenge-demo", "status": "frozen", "description": "The submission's source, frozen for judging." },
+
+  { "id": "platform-v010", "category": "downloads", "title": "LifeDeck v0.1.0 (pre-release)", "url": "https://github.com/underwoodpeter/lifedeck-platform/releases/tag/v0.1.0", "status": "preview", "description": "The public preview release, with its source archives." },
+  { "id": "admin-zip", "category": "downloads", "title": "lifedeck-admin-1.0.0.zip", "url": "/projects/lifedeck-admin/downloads/lifedeck-admin-1.0.0.zip", "status": "published", "sha256": "58988bb0bd884f2ebec5873f6862571810cccc551109810d80cafa0ec147cde0", "description": "LifeDeck Admin 1.0.0, a reproducible archive of tag v1.0.0." },
+  { "id": "admin-v100", "category": "downloads", "title": "LifeDeck Admin tag v1.0.0", "url": "https://github.com/underwoodpeter/lifedeck-admin/tree/v1.0.0", "status": "published", "description": "The source of the 1.0.0 release on GitHub." },
+
+  { "id": "report-platform", "category": "security", "title": "Report a vulnerability in LifeDeck", "url": "https://github.com/underwoodpeter/lifedeck-platform/security/advisories/new", "status": "published", "signIn": true, "description": "GitHub private vulnerability reporting: only the maintainer sees the report. Also for the OpenClaw submission. Needs a GitHub account." },
+  { "id": "security-platform", "category": "security", "title": "LifeDeck SECURITY.md", "url": "https://github.com/underwoodpeter/lifedeck-platform/blob/main/SECURITY.md", "status": "published", "description": "What to include in a report and what to expect." },
+  { "id": "report-admin", "category": "security", "title": "Report a vulnerability in LifeDeck Admin", "url": "https://github.com/underwoodpeter/lifedeck-admin/security/advisories/new", "status": "published", "signIn": true, "description": "GitHub private vulnerability reporting for LifeDeck Admin. Needs a GitHub account." },
+  { "id": "security-admin", "category": "security", "title": "LifeDeck Admin SECURITY.md", "url": "https://github.com/underwoodpeter/lifedeck-admin/blob/main/SECURITY.md", "status": "published", "description": "LifeDeck Admin's trust boundaries, limits and reporting." }
+ ]
+}

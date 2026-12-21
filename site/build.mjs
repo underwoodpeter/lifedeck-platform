@@ -71,7 +71,49 @@ const projects = (fs.existsSync(PROJ) ? fs.readdirSync(PROJ).filter(d => fs.stat
   return { ...p, name, path: `/projects/${name}/` };
 });
 
-const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"]];
+// Resources (resources.json): every approved public URL, in one place. /resources/ is generated
+// from it ({{resources}}), pages link through it ({{link:<id>}} or {{link:<id>|text}}), and
+// test_site.mjs refuses a built page linking to an external URL it doesn't list. Only public,
+// unauthenticated URLs: first-party hosts and the listed public repositories, over HTTPS.
+const RES = JSON.parse(fs.readFileSync(path.join(HERE, "resources.json"), "utf8"));
+const PRIVATE_URL = /amazonaws\.com|cloudfront\.net|execute-api|console\.aws|awsapps\.com|localhost|\b\d{1,3}(\.\d{1,3}){3}\b|[?&#](token|key|code|sig|signature|secret|pair)\w*=/i;
+function approvedUrl(u, where) {
+  if (u.startsWith("/")) { if (u.startsWith("//") || u.includes("..")) throw new Error(`${where}: ${u} is not a site path`); return; }
+  const x = new URL(u);
+  if (x.protocol !== "https:" || x.username || x.password || x.port) throw new Error(`${where}: ${u} must be plain HTTPS`);
+  if (PRIVATE_URL.test(u)) throw new Error(`${where}: ${u} looks like a private endpoint or carries a secret`);
+  if (["lifedeckai.org", "demo.lifedeckai.org"].includes(x.host)) return;
+  const [owner, repo] = x.pathname.split("/").filter(Boolean);
+  if (x.host === "github.com" && owner === RES.githubOwner && RES.publicRepositories.includes(repo)) return;
+  throw new Error(`${where}: ${u} is not an approved public host or repository`);
+}
+{
+  const cats = new Set(), ids = new Set();
+  for (const c of RES.categories) { if (cats.has(c.id) || !c.title) throw new Error(`resources.json: category ${c.id} duplicated or untitled`); cats.add(c.id); }
+  for (const r of RES.resources) {
+    const where = `resources.json ${r.id}`;
+    if (!r.id || ids.has(r.id)) throw new Error(`${where}: id missing or duplicated`); ids.add(r.id);
+    if (!cats.has(r.category)) throw new Error(`${where}: unknown category ${r.category}`);
+    if (!RES.statuses[r.status]) throw new Error(`${where}: unknown status ${r.status}`);
+    for (const k of ["title", "url", "description"]) if (!r[k]) throw new Error(`${where}: ${k} missing`);
+    if (r.sha256 && !/^[0-9a-f]{64}$/.test(r.sha256)) throw new Error(`${where}: sha256 is not a SHA-256`);
+    approvedUrl(r.url, where);
+  }
+}
+const resource = id => { const r = RES.resources.find(x => x.id === id); if (!r) throw new Error(`{{link:${id}}}: no such resource in resources.json`); return r; };
+const STATUS_LABEL = { preview: "Preview", frozen: "Frozen", planning: "Planning" };
+const resourceItem = r => `- **[${r.title}](${r.url})**${STATUS_LABEL[r.status] ? ` *(${STATUS_LABEL[r.status]})*` : ""}. ${r.description}${r.sha256 ? ` SHA-256 \`${r.sha256}\`.` : ""}`;
+function resourcesDirectory() {
+  const legend = Object.entries(RES.statuses).map(([, t]) => `- ${t}`).join("\n");
+  return `Statuses:\n\n${legend}\n\n` + RES.categories.map(c => {
+    const items = c.source === "articles"
+      ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`)
+      : RES.resources.filter(r => r.category === c.id).map(resourceItem);
+    return `## ${c.title}\n\n${items.length ? items.join("\n") : c.empty || "None yet."}`;
+  }).join("\n\n");
+}
+
+const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"], ["/faq/", "FAQ"]];
 // Authorship: every page names its author (an article's own "author", otherwise the site's) and
 // carries the site's copyright. Names only: no contact details are ever published.
 if (!SITE.author?.name || !SITE.copyright?.year || !SITE.copyright?.holder) throw new Error('site.json: "author" and "copyright" are required');
@@ -97,7 +139,7 @@ function page({ title, description, path: p, author }, html) {
 ${html}
 </main>
 <footer><div class="wrap"><p>${esc(COPYRIGHT)}. LifeDeck is open-source software (MIT), self-hosted by its owner. It is not a commercial product, subscription service or hosted service.</p>
-<p><a href="https://github.com/underwoodpeter/lifedeck-platform" rel="noopener noreferrer">Source code</a> · <a href="/security/">Security and privacy</a> · This site sets no cookies and runs no scripts. · website v${esc(SITE.version)}</p></div></footer>
+<p><a href="https://github.com/underwoodpeter/lifedeck-platform" rel="noopener noreferrer">Source code</a> · <a href="/security/">Security and privacy</a> · <a href="/resources/">Resources</a> · This site sets no cookies and runs no scripts. · website v${esc(SITE.version)}</p></div></footer>
 </body>
 </html>
 `;
@@ -107,7 +149,9 @@ function body(md) {
   return demoBlocks(md).replace(/\{\{include ([\w./-]+)\}\}/g, (_, f) => {
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     return src.replace(/^# .*\n+/, "");                    // the page has its own title
-  }).replace(/\{\{byline\}\}/g, () => `*${SITE.author.name} — ${SITE.author.role}*`)
+  }).replace(/\{\{link:([\w-]+)(?:\|([^}]+))?\}\}/g, (_, id, text) => { const r = resource(id); return `[${text || r.title}](${r.url})`; })
+  .replace(/\{\{resources\}\}/g, () => resourcesDirectory())
+  .replace(/\{\{byline\}\}/g, () => `*${SITE.author.name} — ${SITE.author.role}*`)
   .replace(/\{\{articles\}\}/g, () => articles.length
     ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`).join("\n")
     : "No articles have been published here yet.")

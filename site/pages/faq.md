@@ -1,0 +1,93 @@
+---
+title: Frequently asked questions
+description: Short answers about LifeDeck, each saying what is published today and what is still an experimental design or a plan.
+path: /faq/
+---
+# Frequently asked questions
+
+Each answer says what is **published** (released and usable today), what is a **preview** (published, but still changing), what is an **experimental design** (being built, not released) and what is only a **plan**. Every link here comes from the {{link:resources|resource directory}}.
+
+## About LifeDeck
+
+### What is LifeDeck?
+
+LifeDeck is a personal intelligence architecture you own. It keeps the records of a life in one place (trips, documents, policies, bills and cash flow, loyalty programs, personal items, the home's network and power, and medical history), learns from its owner's own decisions, and acts on nothing without the owner's authority. Each instance runs in its owner's own AWS account.
+
+**Status:** preview. The public release is v0.1.0 ({{link:platform-v010|release notes and downloads}}). Interfaces and storage formats may still change, and several capabilities (the knowledge graph and governed automation) run in shadow only.
+
+### Who is developing LifeDeck?
+
+{{byline}}
+
+LifeDeck is designed and maintained by one person, as an open-source project. There is no company or team behind it.
+
+### Is LifeDeck a commercial product or SaaS?
+
+No. LifeDeck is open-source software (MIT licence) that you deploy and operate yourself. There is no account to sign up for, nothing to buy, no subscription and no one operating it on your behalf. This website sells nothing and collects nothing.
+
+### What is personal intelligence?
+
+A system that understands a person's own life, from their own records and their own decisions, and helps them act on it, while staying theirs. In LifeDeck that means: your records and everything it learns belong to you and stay exportable; it learns only from decisions you made yourself; AI models are replaceable tools rather than the place your knowledge lives; and anything consequential stays your decision. The {{link:principles|founding principles}} set this out in full.
+
+## Privacy, security and AI
+
+### How does LifeDeck protect personal information?
+
+- **Your account, not a service.** Each instance runs in its owner's own AWS account: data, compute and keys stay there. There is no LifeDeck service, central database or vendor with access.
+- **Minimum necessary disclosure.** Identifiers are masked and secrets removed before text goes to an AI model, and the API shows identifiers only as their last four characters unless you ask.
+- **Integrity and erasure.** Every record change goes through one versioned writer, so nothing is silently lost or overwritten; erasing knowledge-graph content destroys its key, so a backup can't bring it back.
+- **No personal data in public code.** Every public release is scanned for personal values and secrets, built and tested on synthetic data alone, and refused on any finding.
+
+**A known limitation of v0.1.0:** a guest you share with can read all of your records. A guest view built from allowlists replaces it in the next release, which is in independent security review. The {{link:security-model|security and privacy model}} describes all of this, with its limitations.
+
+### Can AI agents make changes without authorization?
+
+No. By default, everything extracted from email waits in an Inbox for your decision, and LifeDeck learns only from the decisions you made yourself, never from its own automated actions.
+
+- **Automatic handling is yours to switch on.** You can let LifeDeck handle specific kinds of routine Inbox items that match your own earlier decisions. A master switch stops it, every action is journaled and can be undone, and safety alerts, security notices, requests to act and financial alerts are never handled automatically.
+- **Broader governed automation runs in shadow only.** It records what it would have done, and does nothing.
+- **Outside agents are guests.** In the {{link:openclaw|OpenClaw showcase}}, the agent reads LifeDeck as a read-only guest; it recommends and cannot act.
+
+### Is LifeDeck tied to a particular AI model?
+
+No. Every AI call goes through one model-neutral layer (Amazon Bedrock's Converse API). v0.1.0 lists Anthropic's Claude Sonnet and Haiku and Amazon's Nova Pro and Ergo, and any listed model can take any task. You choose the model for each task in settings, and can compare a candidate in shadow, on the same requests, before trusting it. What LifeDeck has learned lives in your records and decisions, not in a model.
+
+## Companion projects and designs
+
+### What is LifeDeck Admin?
+
+An iPhone and iPad app, with a small backend on your own Mac, for signing in to MFA-protected AWS command-line sessions with Face ID and Apple Passwords AutoFill. It is a separate, optional companion project: LifeDeck doesn't need it.
+
+**Status:** published, version 1.0.0, MIT. See {{link:admin|the LifeDeck Admin page}}, its {{link:repo-admin|source}} and its {{link:security-admin|security notes}}, including the limits of its trust boundary.
+
+### What is LifeDeck OpenClaw?
+
+A competition submission to the OpenClaw Challenge: an OpenClaw agent, confined by NVIDIA OpenShell, that answers "Are we ready for our trip?" by reading LifeDeck as a read-only guest. It found a passport expiring mid-trip, an allergy without a matching meal request and no transport to the airport, and recommended rather than acted.
+
+**Status:** frozen, preserved as submitted. It relies on two LifeDeck changes (the allowlist guest view and structured allergies) that are in security review and not yet in a public release, so it can't be reproduced from public code alone. See {{link:openclaw|the showcase}}, its {{link:openclaw-source|source}} and the {{link:demo|interactive demo}} on its synthetic household.
+
+### What is LifeDeck Ingestion?
+
+The way information reaches LifeDeck: today, an optional email pipeline, a separate project, extracts bookings and bills and sends them to LifeDeck, where they wait in the Inbox for your decision.
+
+**Status:** an experimental design is being built and is not released. It makes intake an independent part of LifeDeck: every item bound to its owner, retries and genuine corrections told apart, informational mail kept out of the way, and anything that may involve money, a change, a cancellation or a deadline always brought to you. It doesn't change who decides: decisions stay with you. Nothing of it is published yet.
+
+## Open source and resources
+
+### Which components are open source?
+
+All published components are open source, under the MIT licence:
+
+- {{link:repo-platform}}: LifeDeck itself (the app, its infrastructure, the release tools and this website). **Preview**, v0.1.0.
+- {{link:repo-admin}}: LifeDeck Admin. **Published**, 1.0.0.
+- {{link:repo-openclaw}}: the OpenClaw submission. **Frozen.**
+
+The optional email pipeline is a separate project and is not published.
+
+### Where can I see the architecture, source code, articles and demonstrations?
+
+The {{link:resources|resource directory}} lists every public LifeDeck link by category. In short: the {{link:principles|founding principles}}, the {{link:architecture|architecture overview}}, the {{link:security-model|security and privacy model}}, the {{link:repo-platform|source code}}, {{link:articles|articles}}, {{link:showcases|showcases}} and the {{link:demo|interactive demo}}. The {{link:future-architecture|future architecture}} is a planning document: nothing in it is implemented or scheduled.
+
+### How can I report a security vulnerability?
+
+Privately, through GitHub's private vulnerability reporting, where only the maintainer can see the report: {{link:report-platform|report a vulnerability in LifeDeck}} (also for the OpenClaw submission) or {{link:report-admin|in LifeDeck Admin}}. Reporting needs a GitHub account. Please don't post details in a public issue. {{link:security-platform|SECURITY.md}} says what to include and what to expect.

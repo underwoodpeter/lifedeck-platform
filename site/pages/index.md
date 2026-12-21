@@ -28,6 +28,8 @@ The current public release, **v0.1.0**, is a preview. Interfaces and storage for
 - [Showcases](/showcases/): demonstrations, research projects and competition submissions built on the architecture, each one demonstration of it rather than its purpose.
 - [Security and privacy model](/security/): how data, access, AI and automation are controlled, and the known limitations.
 - [Articles](/articles/): published writing about LifeDeck.
+- {{link:faq|Frequently asked questions}}: short answers, telling what is published from what is still a design or a plan.
+- {{link:resources|Resources}}: every public LifeDeck link, by category.
 
 ## Try it, or run it
 
