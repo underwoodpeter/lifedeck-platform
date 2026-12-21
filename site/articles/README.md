@@ -9,6 +9,7 @@ description: One sentence for search results and link previews.
 date: 2027-01-05
 summary: One sentence shown in the list.
 published: https://… (where it first appeared, if anywhere; shown as the original)
+author: Name (optional; the site's author from site.json otherwise; a name only, never contact details)
 ---
 # The article's title
 

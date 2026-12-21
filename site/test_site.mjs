@@ -101,6 +101,17 @@ test("no personal or infrastructure details are disclosed", () => {
     for (const [re, what] of banned) assert.ok(!re.test(read(f)), `${path.relative(DIST, f)}: ${what}`);
 });
 
+test("authorship and copyright: every page names its author and carries the copyright; names only, licences kept", () => {
+  for (const f of html) {
+    const s = read(f), rel = path.relative(DIST, f);
+    assert.match(s, /<meta name="author" content="Peter Underwood">/, rel);
+    assert.match(s, /<meta name="copyright" content="© 2026 Peter Underwood">/, rel);
+    assert.match(s, /<footer>[\s\S]*© 2026 Peter Underwood\.[\s\S]*open-source software \(MIT\)/, rel);
+    assert.ok(!/\btel:|mailto:|\+?\d[\d ()-]{8,}\d\b/.test(s.replace(/<code>[^<]*<\/code>/g, "")), `${rel}: contact details`);
+  }
+  assert.match(page("index.html"), /<em>Peter Underwood — Founder and Architect of LifeDeck<\/em>/);
+});
+
 test("showcases: LifeDeck is the architecture, OpenClaw one demonstration of it", () => {
   const idx = page("showcases/index.html");
   assert.match(idx, /LifeDeck is the architecture/);

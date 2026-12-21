@@ -5,6 +5,8 @@ path: /
 ---
 # A personal intelligence architecture you own
 
+{{byline}}
+
 LifeDeck keeps the records of a life in one place: trips, documents, policies, bills and cash flow, loyalty programs, personal items, the home's network and power, and medical history. It learns from its owner's own decisions, and nothing acts on the owner's behalf without their authority.
 
 It is built on four commitments:

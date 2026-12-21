@@ -1,6 +1,14 @@
 {
  "name": "LifeDeck",
  "tagline": "a personal intelligence architecture you own",
- "version": "0.1.6",
- "demo": "live"
+ "version": "0.1.7",
+ "demo": "live",
+ "author": {
+  "name": "Peter Underwood",
+  "role": "Founder and Architect of LifeDeck"
+ },
+ "copyright": {
+  "year": 2026,
+  "holder": "Peter Underwood"
+ }
 }
