@@ -43,7 +43,7 @@ This page describes the public release, **v0.1.0**. It says what LifeDeck does t
 ## This website and the demo
 
 - **No cookies, no analytics, no tracking.** This site sets no cookies, runs no scripts, loads nothing from any other domain (no external fonts), and keeps no access logs. Its operation is watched only through aggregate request and error counts and a monthly cost budget, which hold no information about individual visitors.
-- **The demo runs entirely in your browser.** [demo.lifedeckai.org](https://demo.lifedeckai.org/) holds synthetic data only, keeps your changes in your browser's own storage, and makes no sign-in, backend or AI request. It is separate from this site, with its own storage, and has no access to any real LifeDeck data.
+{{demo}}- **The demo runs entirely in your browser.** [demo.lifedeckai.org](https://demo.lifedeckai.org/) holds synthetic data only, keeps your changes in your browser's own storage, and makes no sign-in, backend or AI request. It is separate from this site, with its own storage, and has no access to any real LifeDeck data.{{coming-soon}}- **Interactive demo — coming soon.** When it is published, the demo will run entirely in your browser: synthetic data only, kept in your browser's own storage, with no sign-in, backend or AI request. It will be separate from this site, with its own storage, and have no access to any real LifeDeck data.{{/demo}}
 
 ## Reporting a vulnerability
 

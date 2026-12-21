@@ -79,6 +79,16 @@ test("the security page states the release it describes and its known limitation
   assert.ok(!/asking for a private contact/.test(s), "no public-issue route for vulnerability details");
 });
 
+test("the demo is linked only when site.json says it is live", () => {
+  const site = JSON.parse(fs.readFileSync(new URL("./site.json", import.meta.url), "utf8"));
+  for (const p of ["index.html", "security/index.html", "showcases/openclaw/index.html"]) {
+    const s = page(p);
+    assert.ok(!/\{\{(demo|coming-soon|\/demo)\}\}/.test(s), `${p}: an unexpanded demo block`);
+    if (site.demo === "live") assert.match(s, /href="https:\/\/demo\.lifedeckai\.org\/"/, p);
+    else { assert.ok(!/demo\.lifedeckai\.org/.test(s), `${p} names or links the demo before it is live`); assert.match(s, /Interactive demo — coming soon/, p); }
+  }
+});
+
 test("no personal or infrastructure details are disclosed", () => {
   const banned = [
     [/\b\d{12}\b/, "an AWS account id"], [/arn:aws:/, "an ARN"], [/\bZ[0-9A-Z]{12,}\b/, "a hosted zone id"],

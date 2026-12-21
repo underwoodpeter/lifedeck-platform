@@ -29,5 +29,5 @@ The current public release, **v0.1.0**, is a preview. Interfaces and storage for
 
 ## Try it, or run it
 
-- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) runs entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/). There is no sign-in, no backend and no AI call.
+{{demo}}- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) runs entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/). There is no sign-in, no backend and no AI call.{{coming-soon}}- **Interactive demo — coming soon.** It will run entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/), with no sign-in, no backend and no AI call.{{/demo}}
 - **Source code:** [github.com/underwoodpeter/lifedeck-platform](https://github.com/underwoodpeter/lifedeck-platform), with the self-hosting guide in its README.

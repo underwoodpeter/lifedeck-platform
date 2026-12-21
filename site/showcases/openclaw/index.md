@@ -28,7 +28,7 @@ Independently of the agent's behaviour, NVIDIA OpenShell confines every tool the
 
 ## See it for yourself
 
-- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) is LifeDeck's real interface on the demonstration's synthetic household, running entirely in your browser. It lets you check the three findings against the records, and switch to an illustrative guest view. It doesn't run OpenClaw or OpenShell, makes no AI call, and enforces no authorization; the demonstration did.
+{{demo}}- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) is LifeDeck's real interface on the demonstration's synthetic household, running entirely in your browser. It lets you check the three findings against the records, and switch to an illustrative guest view. It doesn't run OpenClaw or OpenShell, makes no AI call, and enforces no authorization; the demonstration did.{{coming-soon}}- **Interactive demo — coming soon.** LifeDeck's real interface on the demonstration's synthetic household, running entirely in your browser, so you can check the three findings against the records and switch to an illustrative guest view. It won't run OpenClaw or OpenShell, make any AI call, or enforce authorization; the demonstration did.{{/demo}}
 - **Source code:** [lifedeck-openclaw](https://github.com/underwoodpeter/lifedeck-openclaw), MIT, frozen for judging at the tag `challenge-demo`, with the OpenShell policy, the skill, the verification scripts and the recorded evidence.
 
 ## Limitations
