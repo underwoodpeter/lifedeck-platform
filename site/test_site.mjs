@@ -172,3 +172,69 @@ test("images are same-origin files only", () => {
 });
 
 function require_sha(f) { return crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); }
+
+// Resources (resources.json): one list of approved public URLs, the directory generated from
+// it, pages linking through it, nothing private, and no page linking elsewhere.
+const RES = JSON.parse(read(path.join(HERE, "resources.json")));
+test("resources: every external link on every page is an approved resource; every site path in the list is built", () => {
+  const approved = new Set(RES.resources.map(r => r.url));
+  for (const f of html) for (const [, href] of read(f).matchAll(/href="(https?:[^"]+)"/g))
+    assert.ok(approved.has(href) || approved.has(href.replace(/#.*$/, "")), `${path.relative(DIST, f)} links to ${href}, which isn't in resources.json`);
+  for (const r of RES.resources.filter(r => r.url.startsWith("/"))) {
+    const target = r.url.endsWith("/") ? path.join(DIST, r.url, "index.html") : path.join(DIST, r.url);
+    assert.ok(fs.existsSync(target), `${r.id}: ${r.url} isn't built`);
+    if (r.sha256) assert.equal(crypto.createHash("sha256").update(fs.readFileSync(target)).digest("hex"), r.sha256, `${r.id}: the built file doesn't match its SHA-256`);
+  }
+  // Every page of the site (but the 404 page and historical records) is in the directory.
+  for (const f of html.map(f => "/" + path.relative(DIST, f).replace(/index\.html$/, "")).filter(p => p !== "/404.html" && !p.includes("/records/")))
+    assert.ok(approved.has(f) || f.startsWith("/articles/") && f !== "/articles/", `${f} isn't in resources.json`);
+});
+
+test("resources: the directory has every category, generated from the list, with statuses and checksums", () => {
+  const dir = page("resources/index.html");
+  for (const c of RES.categories) assert.ok(dir.includes(`>${c.title}</h2>`), c.title);
+  for (const c of ["Website pages", "Architecture and principles", "Public GitHub repositories", "Companion projects", "Demonstrations", "Published articles", "Videos", "Release downloads", "Security reporting"])
+    assert.ok(RES.categories.some(x => x.title === c), `category ${c}`);
+  for (const r of RES.resources) assert.ok(dir.includes(`href="${r.url.replace(/&/g, "&amp;")}"`), `${r.id} listed`);
+  assert.match(dir, /lifedeck-admin-1\.0\.0\.zip[\s\S]*58988bb0bd884f2ebec5873f6862571810cccc551109810d80cafa0ec147cde0/);
+  assert.match(dir, /<em>\(Frozen\)<\/em>/); assert.match(dir, /<em>\(Planning\)<\/em>/);
+  assert.match(page("index.html"), /href="\/resources\/">Resources</, "the footer links the directory");
+});
+
+test("resources: only public HTTPS URLs on approved hosts and public repositories; private endpoints refused", () => {
+  const tmp = fs.mkdtempSync(path.join(HERE, "..", ".tmp-site-"));
+  try {
+    fs.cpSync(HERE, tmp, { recursive: true, filter: s => !s.startsWith(path.join(HERE, "dist")) });
+    const build = res => { fs.writeFileSync(path.join(tmp, "resources.json"), JSON.stringify(res));
+      try { execFileSync(process.execPath, [path.join(tmp, "build.mjs")], { stdio: "pipe" }); return "ok"; } catch (e) { return e.stderr.toString(); } };
+    const withUrl = url => ({ ...RES, resources: [...RES.resources, { id: "x", category: "website", title: "X", url, status: "published", description: "x" }] });
+    assert.equal(build(RES), "ok");
+    for (const [url, why] of [
+      ["http://lifedeckai.org/", /plain HTTPS/], ["https://lifedeckai.org:8443/", /plain HTTPS/], ["https://user:pw@LIFEDECKAI.ORG/", /plain HTTPS/],
+      ["https://abc.execute-api.us-east-1.amazonaws.com/prod/", /private endpoint/], ["https://d1.cloudfront.net/", /private endpoint/],
+      ["https://us-east-1.console.aws.amazon.com/dynamodbv2/", /private endpoint/], ["https://192.168.1.10/", /private endpoint/], ["https://localhost/", /private endpoint/],
+      ["https://lifedeckai.org/?token=abc", /private endpoint|secret/], ["https://lifedeckai.org/#pair=abc", /private endpoint|secret/],
+      ["https://github.com/underwoodpeter/some-private-repo", /not an approved public host or repository/], ["https://github.com/someone-else/lifedeck-platform", /not an approved/],
+      ["https://example.org/", /not an approved/], ["//evil.example/", /not a site path/], ["/../etc/passwd", /not a site path/],
+    ]) assert.match(build(withUrl(url)), why, url);
+    assert.match(build({ ...RES, resources: [...RES.resources, RES.resources[0]] }), /duplicated/);
+    assert.match(build({ ...RES, resources: [...RES.resources, { ...RES.resources[0], id: "y", status: "secret" }] }), /unknown status/);
+    // A page linking an unknown resource stops the build.
+    fs.appendFileSync(path.join(tmp, "pages", "faq.md"), "\n{{link:no-such-thing}}\n");
+    assert.match(build(RES), /no such resource/);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("FAQ: every question answered, with what is published told apart from designs and plans; linked from the navigation", () => {
+  const faq = page("faq/index.html");
+  for (const q of ["What is LifeDeck?", "Who is developing LifeDeck?", "Is LifeDeck a commercial product or SaaS?", "What is personal intelligence?",
+    "How does LifeDeck protect personal information?", "Can AI agents make changes without authorization?", "Is LifeDeck tied to a particular AI model?",
+    "What is LifeDeck Admin?", "What is LifeDeck OpenClaw?", "What is LifeDeck Ingestion?", "Which components are open source?",
+    "Where can I see the architecture, source code, articles and demonstrations?", "How can I report a security vulnerability?"])
+    assert.ok(faq.includes(`>${q}</h3>`), q);
+  for (const s of [/<strong>Status:<\/strong> preview/, /<strong>Status:<\/strong> published, version 1\.0\.0/, /<strong>Status:<\/strong> frozen/, /<strong>Status:<\/strong> an experimental design is being built and is not released/])
+    assert.match(faq, s);
+  assert.match(faq, /A known limitation of v0\.1\.0/);
+  assert.match(faq, /href="https:\/\/github\.com\/underwoodpeter\/lifedeck-platform\/security\/advisories\/new"/);
+  for (const f of html) assert.match(read(f), /<nav[^>]*>.*<a href="\/faq\/"[^>]*>FAQ<\/a>/s, path.relative(DIST, f));
+});
