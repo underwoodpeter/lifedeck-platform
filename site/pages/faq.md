@@ -68,9 +68,11 @@ A competition submission to the OpenClaw Challenge: an OpenClaw agent, confined 
 
 ### What is LifeDeck Ingestion?
 
-The way information reaches LifeDeck: today, an optional email pipeline, a separate project, extracts bookings and bills and sends them to LifeDeck, where they wait in the Inbox for your decision.
+The way information reaches LifeDeck.
 
-**Status:** an experimental design is being built and is not released. It makes intake an independent part of LifeDeck: every item bound to its owner, retries and genuine corrections told apart, informational mail kept out of the way, and anything that may involve money, a change, a cancellation or a deadline always brought to you. It doesn't change who decides: decisions stay with you. Nothing of it is published yet.
+**Implemented and published today:** in v0.1.0, an optional email pipeline (a separate project, not published) extracts bookings and bills and sends them to LifeDeck, where they wait in the Inbox for your decision.
+
+**Architectural objectives (experimental, not released):** making intake an independent part of LifeDeck, so that every incoming item is bound to its owner, a retry is told apart from a genuine correction, informational mail is kept out of the way, and anything that may involve money, a change, a cancellation or a deadline is always brought to you. Decisions would stay with you. These are objectives of a design under development: none of it is implemented in a release, and its design is not published.
 
 ## Open source and resources
 

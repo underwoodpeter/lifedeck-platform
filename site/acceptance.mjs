@@ -34,7 +34,21 @@ async function run(engine, view) {
         rec(engine, `${view}/${scheme}`, `${name}: no horizontal scrolling`, fits);
         const nav = await page.locator("nav a").count();
         rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 7);
-        const broken = await page.evaluate(() => [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute("src")));
+        // Images are lazy: each is scrolled into view, then waited on until it has loaded or
+        // failed (its own load/error event, at most 15 s), and must have real dimensions. No
+        // timing guess: a slow network only waits longer; a broken image still fails.
+        const broken = [];
+        for (const img of await page.locator("img").all()) {
+          await img.scrollIntoViewIfNeeded().catch(() => {});
+          const ok = await img.evaluate(i => new Promise(done => {
+            const settle = () => done(i.naturalWidth > 0);
+            if (i.complete) return settle();
+            i.addEventListener("load", settle, { once: true }); i.addEventListener("error", settle, { once: true });
+            setTimeout(() => done(false), 15000);
+          })).catch(() => false);
+          if (!ok) broken.push(await img.getAttribute("src"));
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
         rec(engine, `${view}/${scheme}`, `${name}: every image loads`, broken.length === 0, broken.length ? { broken } : null);
         await page.waitForTimeout(200);                       // the page's own console output first
         shooting = true; await page.screenshot({ path: path.join(shots, `${engine}-${view}-${scheme}-${name}.png`), fullPage: scheme === "light" }); await page.waitForTimeout(200); shooting = false;
