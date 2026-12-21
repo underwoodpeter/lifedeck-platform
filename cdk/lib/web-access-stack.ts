@@ -18,8 +18,8 @@ import * as route53   from "aws-cdk-lib/aws-route53";
 //                    response-headers policies (which can't carry tags), and DNS records in the
 //                    one hosted zone, limited to its own names (A/AAAA).
 // Each site's certificate is HERE, created with this (administrator-deployed) stack and
-// referenced by its exact ARN: the site roles have no ACM write access at all (explicitly
-// denied), because ACM can't tell a new certificate from an existing one when tagging it, so
+// referenced by its exact ARN: the service role may only read that one certificate, and the
+// site roles have no ACM write access at all (explicitly denied), because ACM can't tell a new certificate from an existing one when tagging it, so
 // tag-scoped certificate permissions would reach every certificate in the account.
 // The deployer's change sets may hold only a static site's resource types and may never import
 // an existing resource. Both roles explicitly deny every other bucket, hosted zone,
@@ -45,11 +45,11 @@ export class WebAccessStack extends cdk.Stack {
     const zoneArn = `arn:aws:route53:::hostedzone/${props.hostedZoneId}`;
     const zone = route53.HostedZone.fromHostedZoneAttributes(this, "Zone", { hostedZoneId: props.hostedZoneId, zoneName: props.hostedZoneName });
     for (const s of props.sites) {
-      this.siteRoles(s, acct, region, zoneArn, props.adminRoleArn);
       // The site's certificate: DNS-validated in the zone (the validation records stay, for renewal).
       const certificate = new acm.Certificate(this, `${this.pascal(s.site)}Certificate`, {
         domainName: s.domainNames[0], subjectAlternativeNames: s.domainNames.slice(1), validation: acm.CertificateValidation.fromDns(zone) });
       cdk.Tags.of(certificate).add("lifedeck:site", s.site);
+      this.siteRoles(s, acct, region, zoneArn, props.adminRoleArn, certificate.certificateArn);
       new cdk.CfnOutput(this, `${this.pascal(s.site)}CertificateArn`, { value: certificate.certificateArn });
     }
 
@@ -68,7 +68,7 @@ export class WebAccessStack extends cdk.Stack {
 
   private pascal(site: string) { return site.replace(/(^|-)(\w)/g, (_, __, c) => c.toUpperCase()); }
 
-  private siteRoles(p: PublicSite, acct: string, region: string, zoneArn: string, adminRoleArn: string) {
+  private siteRoles(p: PublicSite, acct: string, region: string, zoneArn: string, adminRoleArn: string, certificateArn: string) {
     const { site, stackName } = p;
     const id = this.pascal(site);
     const bucket = `arn:aws:s3:::lifedeck-${site}-site-${acct}`;
@@ -126,6 +126,10 @@ export class WebAccessStack extends cdk.Stack {
     if (p.viewerFunction) allow("SiteFunction", ["cloudfront:CreateFunction", "cloudfront:UpdateFunction", "cloudfront:PublishFunction", "cloudfront:DeleteFunction",
       "cloudfront:DescribeFunction", "cloudfront:GetFunction", "cloudfront:TagResource", "cloudfront:UntagResource", "cloudfront:ListTagsForResource"],
       [`arn:aws:cloudfront::${acct}:function/lifedeck-${site}-*`]);   // CloudFormation tags the function with the stack's tags
+    // CloudFront reads the viewer certificate with the caller's authorization when it creates or
+    // updates the distribution (InvalidViewerCertificate without it, 2026-12-21): read-only, this
+    // site's one certificate. Every ACM write stays denied below, export (the private key) included.
+    allow("ReadOwnCertificate", ["acm:DescribeCertificate", "acm:GetCertificate"], [certificateArn]);
     allow("SiteDnsRecords", ["route53:ChangeResourceRecordSets"], [zoneArn], {
       "ForAllValues:StringLike": { "route53:ChangeResourceRecordSetsNormalizedRecordNames": names },
       "ForAllValues:StringEquals": { "route53:ChangeResourceRecordSetsRecordTypes": ["A", "AAAA"] } });
