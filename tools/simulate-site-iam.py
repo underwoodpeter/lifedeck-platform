@@ -3,12 +3,20 @@
 do in the account they would be created in. Read-only: iam:SimulateCustomPolicy (evaluates
 the synthesized policies; nothing has to exist) and describe calls to find the account's
 real LifeDeck resources and hosted zones. Run with explicitly selected credentials, e.g.
-  aws_guard.py run production-admin -- python3 simulate-iam.py <cdk.out dir> <domain>
+  aws_guard.py run production-admin -- python3 simulate-site-iam.py <cdk.out dir> <domain> [--deployed]
+--deployed simulates the roles as they are deployed (iam:SimulatePrincipalPolicy) instead of the
+synthesized policies: the preflight before every site deployment, with the same cases.
 Prints one JSON result: every case with the decision IAM gives and the one expected.
+Two kinds of case: what must be refused, and what the deployment actually needs (the calls
+CloudFormation's handlers made in real deployments, and CloudFront's own read of the viewer
+certificate with the caller's authorization, which no handler schema lists). The simulator
+evaluates policies only: it can't show what a service will request, and it returns implicitDeny
+for cloudfront:CreateFunction under any policy (docs/PUBLIC_SITES.md).
 """
 import json, subprocess, sys
 
 out_dir, domain = sys.argv[1], sys.argv[2]
+deployed = "--deployed" in sys.argv[3:]
 def aws(*a):
     p = subprocess.run(["aws", *a, "--output", "json"], capture_output=True, text=True)
     if p.returncode: raise SystemExit(f"aws {' '.join(a[:2])}: {p.stderr.strip()[:200]}")
@@ -18,10 +26,16 @@ acct = aws("sts", "get-caller-identity")["Account"]
 region = "us-east-1"
 tpl = json.load(open(f"{out_dir}/LifeDeckWebAccessStack.template.json"))
 names = {k: v["Properties"].get("RoleName") for k, v in tpl["Resources"].items() if v["Type"] == "AWS::IAM::Role"}
+# The access stack's certificates, by logical id: the deployed ones where the stack exists.
+try: physical = {r["LogicalResourceId"]: r["PhysicalResourceId"] for r in aws("cloudformation", "describe-stack-resources", "--stack-name", "LifeDeckWebAccessStack")["StackResources"]}
+except SystemExit: physical = {}
+cert_ids = {k: physical.get(k, f"arn:aws:acm:us-east-1:{acct}:certificate/not-yet-created-{k}") for k, v in tpl["Resources"].items() if v["Type"] == "AWS::CertificateManager::Certificate"}
+site_cert = {next(t["Value"] for t in tpl["Resources"][k]["Properties"]["Tags"] if t["Key"] == "lifedeck:site"): a for k, a in cert_ids.items()}
 def resolve(x):
     if isinstance(x, list): return [resolve(i) for i in x]
     if isinstance(x, dict):
         if "Fn::GetAtt" in x: return f"arn:aws:iam::{acct}:role/{names[x['Fn::GetAtt'][0]]}"
+        if "Ref" in x and x["Ref"] in cert_ids: return cert_ids[x["Ref"]]
         if "Ref" in x: return {"AWS::AccountId": acct, "AWS::Region": region, "AWS::Partition": "aws"}[x["Ref"]]
         if "Fn::Join" in x: return x["Fn::Join"][0].join(str(resolve(i)) for i in x["Fn::Join"][1])
         return {k: resolve(v) for k, v in x.items()}
@@ -116,6 +130,44 @@ for site, own in SITES.items():
             A(role, f"delete the existing certificate {cname}, even tagged for its own site", "acm:DeleteCertificate", c, [ctx("aws:ResourceTag/lifedeck:site", site)], "denied")
         A(role, "import a certificate", "acm:ImportCertificate", "*", [], "denied")
         A(role, "export a certificate", "acm:ExportCertificate", f"arn:aws:acm:{region}:{acct}:certificate/x", [ctx("aws:ResourceTag/lifedeck:site", site)], "denied")
+    # Reading certificates: the service role reads its own site's one certificate (CloudFront checks
+    # it with the caller's authorization); nothing else, and the deployer none.
+    own_cert, other_cert = site_cert[site], site_cert[other_site]
+    for a in ("acm:DescribeCertificate", "acm:GetCertificate"):
+        A(cfn, f"read its own certificate ({a})", a, own_cert, [ctx("aws:ResourceTag/lifedeck:site", site)])
+        A(cfn, f"read the other site's certificate ({a})", a, other_cert, [ctx("aws:ResourceTag/lifedeck:site", other_site)], "denied")
+        A(dep, f"deployer: read its own certificate ({a})", a, own_cert, [], "denied")
+        for c, cname in certs:
+            if c not in (own_cert, other_cert): A(cfn, f"read the unrelated certificate {cname} ({a})", a, c, [], "denied")
+    A(cfn, "list certificates", "acm:ListCertificates", "*", [], "denied")
+    for a in ("acm:RemoveTagsFromCertificate", "acm:RenewCertificate", "acm:UpdateCertificateOptions", "acm:ExportCertificate", "acm:DeleteCertificate", "acm:AddTagsToCertificate"):
+        A(cfn, f"its own certificate: {a}", a, own_cert, [ctx("aws:ResourceTag/lifedeck:site", site), ctx("aws:RequestTag/lifedeck:site", site)], "denied")
+    # What a deployment needs (from the calls made in the real deployments of 2026-12-21).
+    own_bucket = f"arn:aws:s3:::lifedeck-{site}-site-{acct}"
+    for a in ("s3:CreateBucket", "s3:PutBucketEncryption", "s3:PutBucketVersioning", "s3:PutBucketPublicAccessBlock", "s3:PutBucketPolicy", "s3:PutLifecycleConfiguration",
+              "s3:PutBucketOwnershipControls", "s3:GetBucketPublicAccessBlock", "s3:GetBucketPolicy", "s3:GetBucketVersioning", "s3:GetEncryptionConfiguration", "s3:GetBucketCors",
+              "s3:GetBucketWebsite", "s3:GetBucketLogging", "s3:GetBucketNotification", "s3:GetBucketObjectLockConfiguration", "s3:ListTagsForResource", "s3:DeleteBucket"):
+        A(cfn, f"deployment: {a} on its own bucket", a, own_bucket)
+    # CreateOriginAccessControl and CreateResponseHeadersPolicy, like CreateFunction, can't be checked
+    # here: the simulator evaluates them only against "*" (implicitDeny for any ARN, even under
+    # cloudfront:* on *). Both succeeded in the real deployments (CloudTrail, 2026-12-21).
+    for a, r in (("cloudfront:GetOriginAccessControl", "origin-access-control/x"), ("cloudfront:DeleteOriginAccessControl", "origin-access-control/x"),
+                 ("cloudfront:GetResponseHeadersPolicy", "response-headers-policy/x"), ("cloudfront:DeleteResponseHeadersPolicy", "response-headers-policy/x")):
+        A(cfn, f"deployment: {a}", a, f"arn:aws:cloudfront::{acct}:{r}")
+    for a in ("cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:UpdateDistribution", "cloudfront:DeleteDistribution", "cloudfront:ListTagsForResource"):
+        A(cfn, f"deployment: {a} on its own tagged distribution", a, dist("EOWN"), tagged)
+        A(cfn, f"{a} on an untagged distribution", a, dist(prod_dist or "EPROD"), untagged, "denied")
+    A(cfn, "deployment: tag its new distribution", "cloudfront:TagResource", dist("*"), [ctx("aws:RequestTag/lifedeck:site", site)])
+    if site == "website":
+        for a in ("cloudfront:DescribeFunction", "cloudfront:GetFunction", "cloudfront:PublishFunction", "cloudfront:DeleteFunction"):
+            A(cfn, f"deployment: {a} on its own function", a, f"arn:aws:cloudfront::{acct}:function/lifedeck-website-viewer-request")
+    for a, r in (("route53:GetHostedZone", zarn(zone)), ("route53:ListResourceRecordSets", zarn(zone)), ("route53:GetChange", "arn:aws:route53:::change/x")):
+        A(cfn, f"deployment: {a}", a, r)
+    for a, r, c in (("s3:PutObject", f"{own_bucket}/index.html", []), ("s3:DeleteObject", f"{own_bucket}/index.html", []), ("s3:ListBucket", own_bucket, []),
+                    ("cloudfront:CreateInvalidation", dist("EOWN"), tagged), ("cloudfront:GetInvalidation", dist("EOWN"), tagged), ("cloudformation:DescribeStacks", own_stack, []),
+                    ("cloudformation:DescribeStackEvents", own_stack, [])):
+        A(dep, f"deployment: {a}", a, r, c)
+    A(dep, "write an object in another application's bucket", "s3:PutObject", f"arn:aws:s3:::{prod_site or 'other'}/x", [], "denied")
     A(cfn, "tag its own bucket", "s3:TagResource", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
     A(cfn, "tag another bucket", "s3:TagResource", f"arn:aws:s3:::{prod_site or 'other'}", [], "denied")
     A(cfn, "read back its own bucket's configuration", "s3:GetReplicationConfiguration", f"arn:aws:s3:::lifedeck-{site}-site-{acct}")
@@ -146,10 +198,10 @@ for site, own in SITES.items():
 
 results = []
 for role, label, action, res, c, want in cases:
-    r = aws("iam", "simulate-custom-policy", "--policy-input-list", policies[role], "--action-names", action, "--resource-arns", res,
-            *(["--context-entries", json.dumps(c)] if c else []))["EvaluationResults"][0]
+    source = ["simulate-principal-policy", "--policy-source-arn", f"arn:aws:iam::{acct}:role/{role}"] if deployed else ["simulate-custom-policy", "--policy-input-list", policies[role]]
+    r = aws("iam", *source, "--action-names", action, "--resource-arns", res, *(["--context-entries", json.dumps(c)] if c else []))["EvaluationResults"][0]
     got = "allowed" if r["EvalDecision"] == "allowed" else "denied"
     results.append({"role": role.replace("lifedeck-", ""), "case": label, "action": action, "decision": r["EvalDecision"], "ok": got == want})
 bad = [r for r in results if not r["ok"]]
-print(json.dumps({"cases": len(results), "as_expected": len(results) - len(bad), "unexpected": bad, "results": results}, indent=1))
+print(json.dumps({"policies": "deployed" if deployed else "synthesized", "cases": len(results), "as_expected": len(results) - len(bad), "unexpected": bad, "results": results}, indent=1))
 sys.exit(1 if bad else 0)

@@ -74,11 +74,22 @@ The sites are never deployed through the CDK bootstrap roles, whose execution ro
 - **The site's own bucket policy.** The service role may change its own bucket's policy and public-access settings, and the account has no account-wide Block Public Access. Only a deliberately changed template could make the bucket public, and the template check refuses a policy that allows more than CloudFront reading objects.
 - **First deployment (happened, 2026-12-21).** The first website change set failed and rolled back cleanly. CloudFormation requests a certificate untagged and tags it afterwards, and it tags a CloudFront Function with the stack's tags. The roles were then corrected from the resource types' own handler permissions (`aws cloudformation describe-type`): the function's own tags by its name, the bucket's tagging API and configuration read-back, and `route53:ListHostedZones` (read-only).
 - **Certificates are not the site roles' (2026-12-21).** Tag-scoped certificate permissions can't be made safe, because ACM can't tell a newly requested certificate from an existing one when it is tagged. With them, IAM let either role tag any of the account's existing certificates for its own site, then delete it. The simulator confirmed this for all nine existing certificates; in practice only CloudFormation, acting on its own stack's resources, used the role. So the certificates moved to `LifeDeckWebAccessStack`, and every ACM write is explicitly denied to both roles of both sites. The simulator checks every existing certificate in the account.
+- **Reading the certificate (2026-12-21).** The next website deployment failed when the distribution was created: `InvalidViewerCertificate`, and the stack rolled back cleanly. The certificate itself was valid: ISSUED in us-east-1, in this account, covering both aliases, RSA-2048, with a chain that verifies. CloudTrail confirms the request named exactly that certificate and that the service role had no ACM read permission. The cause is inferred: CloudFront reads the viewer certificate with the caller's authorization, and AWS doesn't document this for CloudFormation's distribution handler. Each service role may now run `acm:DescribeCertificate` and `acm:GetCertificate` on its own site's one certificate only. `GetCertificate` returns the public certificate and chain, never the private key (`ExportCertificate` stays denied). Deployers still have no ACM access, and neither role may list certificates or change any.
+- **Indirect dependencies, reviewed.** Beyond the handlers' documented permissions:
+  - The distribution refers to its certificate (read as above), its own origin access control, response-headers policy and function (all readable by the role), the bucket's regional domain name (no permission needed) and a managed cache policy.
+  - It has no logging bucket, no web ACL and no Lambda@Edge.
+  - The bucket uses S3-managed encryption, not KMS.
+  - The alias records point at CloudFront's own hosted zone.
+
+  No other cross-service read is known. Anything CloudFront checks unannounced would show as a failed creation, a rollback and a fix scoped to that resource.
 - **The simulator's blind spot.** IAM's policy simulator can't evaluate `cloudfront:CreateFunction` (it returns implicitDeny under any policy). The function's creation is checked by the deployment itself, and its tagging by the simulator.
 
 **Evidence:**
 - `cdk diff --method=template` of the three stacks shows additions only (never the default change-set method, which creates placeholder stacks).
-- `tools/simulate-site-iam.py` runs IAM's policy simulator over the synthesized policies against the account's real LifeDeck resources and hosted zones. Every production resource is denied; only each site's own resources are allowed. The residuals above are included as cases, shown as allowed.
+- `tools/simulate-site-iam.py` runs IAM's policy simulator over the synthesized policies against the account's real LifeDeck resources, certificates and hosted zones. Every production resource is denied; only each site's own resources are allowed. The residuals above are included as cases, shown as allowed. Its cases cover both kinds of check:
+  - **What must be refused.**
+  - **What a deployment needs:** the calls CloudFormation's handlers made in the real deployments (S3 configuration, origin access control, response-headers policy, function, distribution by tag, DNS reads), the upload and the cache invalidation, and reading the site's own certificate. Reading the other site's certificate or any unrelated certificate stays denied, as does listing, tagging, changing, deleting or exporting any certificate.
+- **Preflight before every deployment:** `simulate-site-iam.py <cdk.out> <domain> --deployed` runs the same cases against the roles as deployed. A deployment goes ahead only with every case as expected. The simulator evaluates policies, not services: it can't show a service's own indirect requests, and it can't evaluate `cloudfront:CreateFunction`, `CreateOriginAccessControl` or `CreateResponseHeadersPolicy` against a resource. All three succeeded in the real deployments.
 - `tools/check-site-templates.mjs` checks the synthesized templates.
 
 ## Deploy, update, roll back, delete (each step needs the owner's approval)
@@ -103,6 +114,7 @@ Once the certificates are issued, copy the access stack's `WebsiteCertificateArn
 **2. Each site, as its deployer, from a checkout of its release tag:**
 ```
 $G tools/deploy-site.sh <website|competition-demo> plan             # change set from the tag, printed; nothing changes
+$G python3 tools/simulate-site-iam.py <cdk.out> <domain> --deployed  # preflight: every case as expected
 $G tools/deploy-site.sh <website|competition-demo> execute <name>   # after review
 $G tools/deploy-site.sh <website|competition-demo> upload           # build from the tag, publish, invalidate
 ```
