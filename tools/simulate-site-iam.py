@@ -4,7 +4,7 @@ do in the account they would be created in. Read-only: iam:SimulateCustomPolicy 
 the synthesized policies; nothing has to exist) and describe calls to find the account's
 real LifeDeck resources and hosted zones. Run with explicitly selected credentials, e.g.
   aws_guard.py run production-admin -- python3 simulate-site-iam.py <cdk.out dir> <domain> [--deployed]
---deployed simulates the roles as they are deployed (iam:SimulatePrincipalPolicy) instead of the
+--only <regex> runs just the matching cases. --deployed simulates the roles as they are deployed (iam:SimulatePrincipalPolicy) instead of the
 synthesized policies: the preflight before every site deployment, with the same cases.
 Prints one JSON result: every case with the decision IAM gives and the one expected.
 Two kinds of case: what must be refused, and what the deployment actually needs (the calls
@@ -17,6 +17,7 @@ import json, subprocess, sys
 
 out_dir, domain = sys.argv[1], sys.argv[2]
 deployed = "--deployed" in sys.argv[3:]
+only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None   # a regex over case labels: a targeted run
 def aws(*a):
     p = subprocess.run(["aws", *a, "--output", "json"], capture_output=True, text=True)
     if p.returncode: raise SystemExit(f"aws {' '.join(a[:2])}: {p.stderr.strip()[:200]}")
@@ -144,7 +145,15 @@ for site, own in SITES.items():
     acm_key = next((s["Resource"] for s in json.loads(policies[cfn])["Statement"] if s.get("Sid") == "DescribeAcmKey"), None)
     if acm_key:
         A(cfn, "describe ACM's AWS-managed key", "kms:DescribeKey", acm_key)
-        for a in ("kms:Decrypt", "kms:Encrypt", "kms:ReEncryptFrom", "kms:GenerateDataKey", "kms:CreateGrant", "kms:PutKeyPolicy", "kms:ScheduleKeyDeletion"):
+        grant = lambda via, aws_resource, ops: [ctx("kms:ViaService", via), ctx("kms:GrantIsForAWSResource", aws_resource, "boolean"), ctx("kms:GrantOperations", ops, "stringList")]
+        A(cfn, "ACM's key: a decryption grant, through ACM, for an AWS resource", "kms:CreateGrant", acm_key, grant(f"acm.{region}.amazonaws.com", "true", ["Decrypt"]))
+        A(cfn, "ACM's key: a grant not through ACM", "kms:CreateGrant", acm_key, grant(f"s3.{region}.amazonaws.com", "true", ["Decrypt"]), "denied")
+        A(cfn, "ACM's key: a grant not for an AWS resource", "kms:CreateGrant", acm_key, grant(f"acm.{region}.amazonaws.com", "false", ["Decrypt"]), "denied")
+        A(cfn, "ACM's key: a grant to encrypt", "kms:CreateGrant", acm_key, grant(f"acm.{region}.amazonaws.com", "true", ["Decrypt", "Encrypt"]), "denied")
+        A(cfn, "ACM's key: a grant without conditions", "kms:CreateGrant", acm_key, [], "denied")
+        A(cfn, "another key: a decryption grant through ACM", "kms:CreateGrant", f"arn:aws:kms:{region}:{acct}:key/00000000-0000-0000-0000-000000000000", grant(f"acm.{region}.amazonaws.com", "true", ["Decrypt"]), "denied")
+        A(dep, "deployer: a decryption grant on ACM's key through ACM", "kms:CreateGrant", acm_key, grant(f"acm.{region}.amazonaws.com", "true", ["Decrypt"]), "denied")
+        for a in ("kms:Decrypt", "kms:Encrypt", "kms:ReEncryptFrom", "kms:GenerateDataKey", "kms:RetireGrant", "kms:PutKeyPolicy", "kms:ScheduleKeyDeletion"):
             A(cfn, f"ACM's key: {a}", a, acm_key, [], "denied")
         for a in ("kms:DescribeKey", "kms:Decrypt"): A(cfn, f"another key: {a}", a, f"arn:aws:kms:{region}:{acct}:key/00000000-0000-0000-0000-000000000000", [], "denied")
         A(dep, "deployer: describe ACM's key", "kms:DescribeKey", acm_key, [], "denied")
@@ -205,7 +214,9 @@ for site, own in SITES.items():
     A(cfn, "an unrelated name in the zone", "route53:ChangeResourceRecordSets", zarn(zone), dns([f"mail.{domain}"], ["A"]), "denied")
 
 results = []
+import re
 for role, label, action, res, c, want in cases:
+    if only and not re.search(only, label): continue
     source = ["simulate-principal-policy", "--policy-source-arn", f"arn:aws:iam::{acct}:role/{role}"] if deployed else ["simulate-custom-policy", "--policy-input-list", policies[role]]
     r = aws("iam", *source, "--action-names", action, "--resource-arns", res, *(["--context-entries", json.dumps(c)] if c else []))["EvaluationResults"][0]
     got = "allowed" if r["EvalDecision"] == "allowed" else "denied"
