@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT || "playwright");
 const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
-const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/security/", "security"], ["/articles/", "articles"]];
+const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"]];
 const results = [];
 const rec = (engine, view, name, ok, detail) => results.push({ engine, view, name, ok: !!ok, ...(detail ? { detail } : {}) });
 
@@ -33,7 +33,9 @@ async function run(engine, view) {
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
         rec(engine, `${view}/${scheme}`, `${name}: no horizontal scrolling`, fits);
         const nav = await page.locator("nav a").count();
-        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 5);
+        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 6);
+        const broken = await page.evaluate(() => [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute("src")));
+        rec(engine, `${view}/${scheme}`, `${name}: every image loads`, broken.length === 0, broken.length ? { broken } : null);
         await page.waitForTimeout(200);                       // the page's own console output first
         shooting = true; await page.screenshot({ path: path.join(shots, `${engine}-${view}-${scheme}-${name}.png`), fullPage: scheme === "light" }); await page.waitForTimeout(200); shooting = false;
       }
@@ -57,7 +59,7 @@ async function run(engine, view) {
       const external = [...new Set(requests.map(u => new URL(u).host))].filter(h => h !== new URL(base).host);
       rec(engine, `${view}/${scheme}`, "only same-origin requests", external.length === 0, { external });
       const kinds = [...new Set(requests.map(u => path.extname(new URL(u).pathname) || "/"))].sort();
-      rec(engine, `${view}/${scheme}`, "only pages, the stylesheet and the icon are loaded", kinds.every(k => ["/", ".css", ".html", ".svg"].includes(k)), { kinds });
+      rec(engine, `${view}/${scheme}`, "only pages, the stylesheet, the icon and same-origin images are loaded", kinds.every(k => ["/", ".css", ".html", ".svg", ".png"].includes(k)), { kinds });
       rec(engine, `${view}/${scheme}`, "no console errors or CSP violations", problems.length === 0, problems.length ? { problems: problems.slice(0, 3) } : null);
       await ctx.close();
     }

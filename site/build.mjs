@@ -60,7 +60,18 @@ const showcases = fs.readdirSync(SHOW).filter(d => fs.statSync(path.join(SHOW, d
 });
 if (toLock) fs.writeFileSync(LOCK, JSON.stringify(lock, null, 1) + "\n");
 
-const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/security/", "Security"], ["/articles/", "Articles"]];
+// Projects: open-source companion applications to LifeDeck, each in its own repository:
+// site/projects/<name>/index.md (title, description, version, status, repository, license, summary),
+// with its own files (images, downloads) in site/projects/<name>/files/, published beside the page.
+const PROJ = path.join(HERE, "projects");
+const projects = (fs.existsSync(PROJ) ? fs.readdirSync(PROJ).filter(d => fs.statSync(path.join(PROJ, d)).isDirectory()).sort() : []).map(name => {
+  const p = parse(path.join(PROJ, name, "index.md"));
+  for (const k of ["version", "status", "repository", "license", "summary"]) if (!p.meta[k]) throw new Error(`project ${name}: ${k} missing`);
+  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(p.meta.repository)) throw new Error(`project ${name}: repository must be a GitHub repository URL`);
+  return { ...p, name, path: `/projects/${name}/` };
+});
+
+const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"]];
 // Authorship: every page names its author (an article's own "author", otherwise the site's) and
 // carries the site's copyright. Names only: no contact details are ever published.
 if (!SITE.author?.name || !SITE.copyright?.year || !SITE.copyright?.holder) throw new Error('site.json: "author" and "copyright" are required');
@@ -100,6 +111,9 @@ function body(md) {
   .replace(/\{\{articles\}\}/g, () => articles.length
     ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`).join("\n")
     : "No articles have been published here yet.")
+  .replace(/\{\{projects\}\}/g, () => projects.length
+    ? projects.map(p => `- **[${p.meta.title}](${p.path})**, version ${p.meta.version} (${p.meta.status}). ${p.meta.summary}`).join("\n")
+    : "No projects yet.")
   .replace(/\{\{showcases\}\}/g, () => KINDS.map(k => {
     const list = showcases.filter(s => s.meta.kind === k);
     return `## ${k}s\n\n` + (list.length ? list.map(s => `- **[${s.meta.title}](${s.path})** (${s.meta.date}). ${s.meta.summary}`).join("\n") : "None yet.");
@@ -124,6 +138,12 @@ for (const s of showcases) {
     const note = `<p class="record">Historical record, preserved as it was on ${esc(r.meta.date)} (version ${esc(r.meta.version)}). It is never edited; later changes appear on <a href="${s.path}">the showcase page</a>. SHA-256 of the record: <code>${r.hash}</code></p>`;
     write(r.path, page({ ...r.meta, path: r.path }, render(r.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${note}`)));
   }
+}
+for (const p of projects) {
+  const head = `<p class="meta">Companion project · version ${esc(p.meta.version)} · ${esc(p.meta.status)} · ${esc(p.meta.license)} · <a href="${esc(p.meta.repository)}" rel="noopener noreferrer">source</a></p>`;
+  write(p.path, page({ ...p.meta, path: p.path }, render(body(p.body)).replace(/(<h1>.*?<\/h1>)/, `$1\n${head}`)));
+  const files = path.join(PROJ, p.name, "files");
+  if (fs.existsSync(files)) fs.cpSync(files, path.join(OUT, "projects", p.name), { recursive: true, filter: f => !path.basename(f).startsWith(".") });
 }
 for (const a of articles) {
   const by = `${esc(a.meta.author || SITE.author.name)} · `;
