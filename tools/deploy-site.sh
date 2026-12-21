@@ -55,9 +55,14 @@ case "$CMD" in
     echo "review, then: $0 $SITE execute $NAME";;
   execute)
     NAME="${3:?change set name}"
+    # A new stack waits in REVIEW_IN_PROGRESS: wait for its creation, otherwise for the update. A
+    # failure ends here with the stack's final status, never a wait on the wrong waiter.
+    WAITER=stack-update-complete; [ "$(aws cloudformation describe-stacks --region $REGION --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text)" = REVIEW_IN_PROGRESS ] && WAITER=stack-create-complete
     aws cloudformation execute-change-set --region $REGION --stack-name "$STACK" --change-set-name "$NAME"
-    aws cloudformation wait stack-create-complete --region $REGION --stack-name "$STACK" 2>/dev/null || aws cloudformation wait stack-update-complete --region $REGION --stack-name "$STACK"
-    aws cloudformation describe-stacks --region $REGION --stack-name "$STACK" --query 'Stacks[0].[StackStatus,Outputs]' --output json;;
+    aws cloudformation wait $WAITER --region $REGION --stack-name "$STACK" || true
+    STATUS=$(aws cloudformation describe-stacks --region $REGION --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text)
+    aws cloudformation describe-stacks --region $REGION --stack-name "$STACK" --query 'Stacks[0].[StackStatus,Outputs]' --output json
+    case "$STATUS" in CREATE_COMPLETE|UPDATE_COMPLETE) ;; *) echo "failed: $STACK is $STATUS (see its events)" >&2; exit 1;; esac;;
   upload)
     TAG=$(release_tag); echo "publishing $TAG"
     if [ "$SITE" = website ]; then

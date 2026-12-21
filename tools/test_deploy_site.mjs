@@ -34,7 +34,8 @@ echo "$*" >> "${log}"
 case "$1 $2" in
   "sts get-caller-identity") if [[ "$*" == *Arn* ]]; then echo "arn:aws:sts::111122223333:assumed-role/$STUB_ROLE/test"; else echo 111122223333; fi;;
   "sts assume-role") echo '{"AccessKeyId":"STUB","SecretAccessKey":"stub","SessionToken":"stub"}';;
-  "cloudformation describe-stacks") exit 254;;
+  "cloudformation describe-stacks") [ -n "$STUB_STATUS" ] || exit 254; case "$*" in *"--output text"*) echo "$STUB_STATUS";; *) echo '["'"$STUB_STATUS"'", null]';; esac;;
+  "cloudformation execute-change-set") ;;
   "cloudformation create-change-set") echo '{}';;
   "cloudformation wait") ;;
   "cloudformation describe-change-set") echo '{"Status":"CREATE_COMPLETE"}';;
@@ -42,10 +43,10 @@ case "$1 $2" in
 esac
 `, { mode: 0o755 });
 
-const run = (site, cmd, { cwd = os.tmpdir(), script = path.join(clone, "tools/deploy-site.sh") } = {}) => {
+const run = (site, cmd, { cwd = os.tmpdir(), script = path.join(clone, "tools/deploy-site.sh"), args = [], env = {} } = {}) => {
   fs.writeFileSync(log, "");
-  const r = spawnSync("bash", [script, site, cmd], { cwd, encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LIFEDECK_CONFIG_DIR: cfg, STUB_ROLE: `lifedeck-${site}-deployer`, TS_NODE_TRANSPILE_ONLY: "1" } });
+  const r = spawnSync("bash", [script, site, cmd, ...args], { cwd, encoding: "utf8",
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LIFEDECK_CONFIG_DIR: cfg, STUB_ROLE: `lifedeck-${site}-deployer`, TS_NODE_TRANSPILE_ONLY: "1", ...env } });
   return { code: r.status, out: r.stdout + r.stderr, calls: fs.readFileSync(log, "utf8").split("\n").filter(Boolean) };
 };
 const changesNothing = calls => calls.every(c => /^sts /.test(c) || /^cloudformation describe-stacks/.test(c));
@@ -89,4 +90,14 @@ test("finds the repository root from any working directory, and plans each site'
     }
   }
   untag("site-v0.0.3"); untag("competition-demo-v0");
+});
+
+test("execute waits on the right waiter and fails with the stack's status, not an hour on the wrong one", () => {
+  for (const [status, want, waiter] of [["REVIEW_IN_PROGRESS", 1, "stack-create-complete"], ["UPDATE_COMPLETE", 0, "stack-update-complete"]]) {
+    const r = run("website", "execute", { args: ["lifedeck-website-x"], env: { STUB_STATUS: status } });
+    assert.ok(r.calls.some(c => c.startsWith(`cloudformation wait ${waiter}`)), `${status}: ${waiter}\n${r.calls.join("\n")}`);
+    assert.equal(r.calls.filter(c => c.startsWith("cloudformation wait")).length, 1, "one waiter only");
+    // the stub keeps reporting the starting status: REVIEW_IN_PROGRESS after execution is a failure
+    assert.equal(r.code === 0 ? 0 : 1, want, `${status}: ${r.out}`);
+  }
 });
