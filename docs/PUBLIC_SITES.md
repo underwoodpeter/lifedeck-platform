@@ -102,12 +102,16 @@ $G tools/deploy-site.sh <website|competition-demo> plan             # change set
 $G tools/deploy-site.sh <website|competition-demo> execute <name>   # after review
 $G tools/deploy-site.sh <website|competition-demo> upload           # build from the tag, publish, invalidate
 ```
-- `plan` and `upload` refuse anything but a clean checkout at an annotated `site-v*` or `competition-demo-v*` tag, and `plan` refuses a template with any other resource type.
+- `plan` and `upload` refuse anything but a clean checkout at an annotated `site-v*` or `competition-demo-v*` tag, and `plan` refuses a template with any other resource type. `node --test tools/test_deploy_site.mjs` checks this offline.
 - **Roll back content:** check out the previous release tag and `upload`. Bucket versions also keep 90 days of history.
 - **Roll back infrastructure:** CloudFormation rolls back a failed change set by itself. For an earlier template, `plan` and `execute` from an earlier tag.
 - **Delete:** `deploy-site.sh <site> delete` empties the bucket (every version) and deletes the stack through its service role, including its certificate and DNS records.
 
 Neither site touches the general demo or LifeDeck production.
+
+## Release history
+- **`site-v0.1.0`, `competition-demo-v1` (2026-12-21): never deployed.** They contain a deployment tooling defect: `deploy-site.sh` looked for the repository root one directory too high. Its first real `plan` therefore refused at the release-tag check, failing closed before creating anything. Both tags are kept unchanged as historical releases.
+- **`site-v0.1.1`, `competition-demo-v2`:** the same sites with the corrected script. `tools/test_deploy_site.mjs` (run in CI) now runs the script offline against a stub AWS CLI. It checks that the root is found from the repository root, from `tools/` and from an unrelated directory; that each site plans only its own stack from its own tag; and that a missing, lightweight or other site's tag, or a dirty checkout, refuses before any change.
 
 ## Live acceptance (after each first deployment)
 - **Headers:** with `curl -sI`, the response-headers policy is exactly what the template says.

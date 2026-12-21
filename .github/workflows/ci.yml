@@ -61,6 +61,7 @@ jobs:
           (cd cdk && LIFEDECK_CONFIG_DIR="$RUNNER_TEMP/web" CDK_OUTDIR="$RUNNER_TEMP/web-out" CDK_DEFAULT_ACCOUNT=111122223333 CDK_DEFAULT_REGION=us-east-1 TS_NODE_TRANSPILE_ONLY=1 \
             ./node_modules/.bin/ts-node --prefer-ts-exts bin/tripdeck.ts > /dev/null)
           node tools/check-site-templates.mjs "$RUNNER_TEMP/web-out"
+          node --test tools/test_deploy_site.mjs
       - name: Secret scan (secretlint)
         run: |
           npx --yes -p secretlint@14.1.0 -p @secretlint/secretlint-rule-preset-recommend@13.1.0 secretlint \
