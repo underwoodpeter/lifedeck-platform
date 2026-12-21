@@ -80,7 +80,7 @@ function page({ title, description, path: p }, html) {
 ${html}
 </main>
 <footer><div class="wrap"><p>LifeDeck is open-source software (MIT), self-hosted by its owner. It is not a commercial product, subscription service or hosted service.</p>
-<p><a href="https://github.com/underwoodpeter/lifedeck-platform" rel="noopener noreferrer">Source code</a> · <a href="/security/">Security and privacy</a> · This site sets no cookies and runs no scripts. · v${esc(SITE.version)}</p></div></footer>
+<p><a href="https://github.com/underwoodpeter/lifedeck-platform" rel="noopener noreferrer">Source code</a> · <a href="/security/">Security and privacy</a> · This site sets no cookies and runs no scripts. · website v${esc(SITE.version)}</p></div></footer>
 </body>
 </html>
 `;

@@ -12,7 +12,7 @@
 #   upload            publish the site from an approved release tag (site-v* / competition-demo-v*)
 #   delete            empty the bucket (every version) and delete the stack
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SITE="${1:-}"; CMD="${2:-}"; REGION=us-east-1
 case "$SITE" in
   website)          STACK=LifeDeckWebsiteStack;         TAGS="site-v*" ;;
