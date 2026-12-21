@@ -34,6 +34,7 @@ export interface WebAccessStackProps extends cdk.StackProps {
   hostedZoneId: string;
   hostedZoneName: string;
   adminRoleArn: string;      // the administrator role allowed to assume the deployers
+  acmKmsKeyArn?: string;     // ACM's AWS-managed key (alias/aws/acm): CloudFront has the service role describe it
   budgetEmail: string;
   budgetLimitUsd: number;
 }
@@ -49,7 +50,7 @@ export class WebAccessStack extends cdk.Stack {
       const certificate = new acm.Certificate(this, `${this.pascal(s.site)}Certificate`, {
         domainName: s.domainNames[0], subjectAlternativeNames: s.domainNames.slice(1), validation: acm.CertificateValidation.fromDns(zone) });
       cdk.Tags.of(certificate).add("lifedeck:site", s.site);
-      this.siteRoles(s, acct, region, zoneArn, props.adminRoleArn, certificate.certificateArn);
+      this.siteRoles(s, acct, region, zoneArn, props.adminRoleArn, certificate.certificateArn, props.acmKmsKeyArn);
       new cdk.CfnOutput(this, `${this.pascal(s.site)}CertificateArn`, { value: certificate.certificateArn });
     }
 
@@ -68,7 +69,7 @@ export class WebAccessStack extends cdk.Stack {
 
   private pascal(site: string) { return site.replace(/(^|-)(\w)/g, (_, __, c) => c.toUpperCase()); }
 
-  private siteRoles(p: PublicSite, acct: string, region: string, zoneArn: string, adminRoleArn: string, certificateArn: string) {
+  private siteRoles(p: PublicSite, acct: string, region: string, zoneArn: string, adminRoleArn: string, certificateArn: string, acmKmsKeyArn?: string) {
     const { site, stackName } = p;
     const id = this.pascal(site);
     const bucket = `arn:aws:s3:::lifedeck-${site}-site-${acct}`;
@@ -85,9 +86,9 @@ export class WebAccessStack extends cdk.Stack {
 
     const deny = (sid: string, actions: string[], extra: Partial<iam.PolicyStatementProps>) =>
       new iam.PolicyStatement({ sid, effect: iam.Effect.DENY, actions, ...extra });
+    const productionServices = ["dynamodb:*", "lambda:*", "cognito-idp:*", "cognito-identity:*", "bedrock:*", "apigateway:*", "execute-api:*",
+      "kms:*", "ssm:*", "secretsmanager:*", "events:*", "scheduler:*", "ec2:*", "sts:AssumeRole", "logs:*", "route53domains:*"];
     const shared = [
-      deny("DenyLifeDeckProductionServices", ["dynamodb:*", "lambda:*", "cognito-idp:*", "cognito-identity:*", "bedrock:*", "apigateway:*", "execute-api:*",
-        "kms:*", "ssm:*", "secretsmanager:*", "events:*", "scheduler:*", "ec2:*", "sts:AssumeRole", "logs:*", "route53domains:*"], { resources: ["*"] }),
       deny("DenyEveryOtherBucket", ["s3:*"], { notResources: [bucket, `${bucket}/*`] }),
       deny("DenyOtherSitesResources", ["cloudfront:UpdateDistribution", "cloudfront:DeleteDistribution", "cloudfront:CreateInvalidation", "cloudfront:UntagResource"],
         { resources: [distributions], conditions: { StringNotEquals: { "aws:ResourceTag/lifedeck:site": site } } }),
@@ -136,6 +137,15 @@ export class WebAccessStack extends cdk.Stack {
     allow("ReadZone", ["route53:GetHostedZone", "route53:ListResourceRecordSets"], [zoneArn]);
     allow("ListZones", ["route53:ListHostedZones"], ["*"]);   // read-only; the record-set handler lists zones
     allow("DnsChangeStatus", ["route53:GetChange"], ["arn:aws:route53:::change/*"]);
+    // Creating the distribution, CloudFront has the service role describe ACM's AWS-managed key
+    // (kms:DescribeKey, AccessDenied under the KMS deny, 2026-12-21): key metadata only, that one
+    // key. Every other KMS action stays denied, on it and on every other key.
+    if (acmKmsKeyArn) {
+      allow("DescribeAcmKey", ["kms:DescribeKey"], [acmKmsKeyArn]);
+      cfn.addToPolicy(deny("DenyLifeDeckProductionServices", productionServices.filter(a => a !== "kms:*"), { resources: ["*"] }));
+      cfn.addToPolicy(deny("DenyKmsExceptAcmKey", ["kms:*"], { notResources: [acmKmsKeyArn] }));
+      cfn.addToPolicy(new iam.PolicyStatement({ sid: "DenyAcmKeyUse", effect: iam.Effect.DENY, notActions: ["kms:DescribeKey"], resources: [acmKmsKeyArn] }));
+    } else cfn.addToPolicy(deny("DenyLifeDeckProductionServices", productionServices, { resources: ["*"] }));
     for (const s of shared) cfn.addToPolicy(s);
     cfn.addToPolicy(new iam.PolicyStatement({ sid: "DenyIam", effect: iam.Effect.DENY, actions: ["iam:*"], resources: ["*"] }));
 
@@ -160,6 +170,7 @@ export class WebAccessStack extends cdk.Stack {
     d("SiteContent", ["s3:ListBucket", "s3:ListBucketVersions", "s3:GetBucketLocation"], [bucket]);
     d("SiteObjects", ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:GetObjectVersion", "s3:DeleteObjectVersion"], [`${bucket}/*`]);
     d("SiteCache", ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation", "cloudfront:GetDistribution"], [distributions], tagged);
+    deployer.addToPolicy(deny("DenyLifeDeckProductionServices", productionServices, { resources: ["*"] }));
     for (const s of shared) deployer.addToPolicy(s);
     // Importing an existing resource into the stack would bring it under this role's control: never.
     deployer.addToPolicy(new iam.PolicyStatement({ sid: "DenyImports", effect: iam.Effect.DENY, actions: ["cloudformation:CreateChangeSet"], resources: ["*"],

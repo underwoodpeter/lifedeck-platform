@@ -33,7 +33,8 @@ new LifeDeckDemoStack(app, "LifeDeckDemoStack", { env });
 // stack (no CDK bootstrap roles or assets), deployed with plain CloudFormation through its
 // own roles in LifeDeckWebAccessStack -- never through the CDK execution role.
 //   "web": { "domain": "...", "hostedZoneId": "...", "adminRoleArn": "...", "budgetEmail": "...", "budgetLimitUsd": 5,
-//            "certificateArns": { "website": "arn:aws:acm:us-east-1:...", "competition-demo": "..." } }
+//            "certificateArns": { "website": "arn:aws:acm:us-east-1:...", "competition-demo": "..." },
+//            "acmKmsKeyArn": "arn:aws:kms:us-east-1:...:key/..." }   // ACM's AWS-managed key (alias/aws/acm)
 // The certificates are created by LifeDeckWebAccessStack (its outputs); a site's stack is
 // synthesized only once its certificate's ARN is in the configuration.
 if (config.web) {
@@ -48,6 +49,8 @@ if (config.web) {
   const certificateArn = (site: string) => { const a = w.certificateArns?.[site];
     if (a !== undefined && !/^arn:aws:acm:us-east-1:\d{12}:certificate\/[0-9a-f-]{36}$/.test(a)) throw new Error(`web.certificateArns.${site} is not a us-east-1 ACM certificate ARN`);
     return a; };
+  const acmKmsKeyArn = w.acmKmsKeyArn;
+  if (acmKmsKeyArn !== undefined && !/^arn:aws:kms:us-east-1:\d{12}:key\/[0-9a-f-]{36}$/.test(acmKmsKeyArn)) throw new Error("web.acmKmsKeyArn is not a us-east-1 KMS key ARN");
   // The website: static pages, no scripts at all.
   if (certificateArn("website")) new LifeDeckDemoStack(app, "LifeDeckWebsiteStack", { ...standalone, site: "website",
     description: "LifeDeck public website: static pages, no scripts, cookies or tracking",
@@ -59,6 +62,6 @@ if (config.web) {
     isolated: { domainNames: sites[1].domainNames, certificateArn: certificateArn("competition-demo"), ...zone, spa: true,
       contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
   new WebAccessStack(app, "LifeDeckWebAccessStack", { ...standalone, sites, hostedZoneId: w.hostedZoneId, hostedZoneName: w.domain,
-    adminRoleArn: w.adminRoleArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5,
+    adminRoleArn: w.adminRoleArn, acmKmsKeyArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5,
     description: "LifeDeck public sites: per-site certificates and deployment roles (each scoped to its own stack) and a budget" });
 }

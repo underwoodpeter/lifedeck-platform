@@ -140,6 +140,14 @@ for site, own in SITES.items():
         for c, cname in certs:
             if c not in (own_cert, other_cert): A(cfn, f"read the unrelated certificate {cname} ({a})", a, c, [], "denied")
     A(cfn, "list certificates", "acm:ListCertificates", "*", [], "denied")
+    # ACM's AWS-managed key: CloudFront has the service role describe it; nothing else, no other key.
+    acm_key = next((s["Resource"] for s in json.loads(policies[cfn])["Statement"] if s.get("Sid") == "DescribeAcmKey"), None)
+    if acm_key:
+        A(cfn, "describe ACM's AWS-managed key", "kms:DescribeKey", acm_key)
+        for a in ("kms:Decrypt", "kms:Encrypt", "kms:ReEncryptFrom", "kms:GenerateDataKey", "kms:CreateGrant", "kms:PutKeyPolicy", "kms:ScheduleKeyDeletion"):
+            A(cfn, f"ACM's key: {a}", a, acm_key, [], "denied")
+        for a in ("kms:DescribeKey", "kms:Decrypt"): A(cfn, f"another key: {a}", a, f"arn:aws:kms:{region}:{acct}:key/00000000-0000-0000-0000-000000000000", [], "denied")
+        A(dep, "deployer: describe ACM's key", "kms:DescribeKey", acm_key, [], "denied")
     for a in ("acm:RemoveTagsFromCertificate", "acm:RenewCertificate", "acm:UpdateCertificateOptions", "acm:ExportCertificate", "acm:DeleteCertificate", "acm:AddTagsToCertificate"):
         A(cfn, f"its own certificate: {a}", a, own_cert, [ctx("aws:ResourceTag/lifedeck:site", site), ctx("aws:RequestTag/lifedeck:site", site)], "denied")
     # What a deployment needs (from the calls made in the real deployments of 2026-12-21).
