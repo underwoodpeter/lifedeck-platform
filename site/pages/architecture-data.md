@@ -12,7 +12,7 @@ LifeDeck's data is the owner's history: it has to survive concurrent devices, re
 
 ![Record integrity: the web app, Inbox approvals, experimental rules and automation, and tools all write through records.js, which gives every write a unique revision, conditional updates, idempotent creates and deletion markers, and allows restore only by a journaled decision; an audit test checks that no writer bypasses it.](/architecture/diagrams/records.svg)
 
-*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): `cdk/lambda/records.js`, its tests and the app's sync. Checked against source: 22 December 2026.*
+*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): `cdk/lambda/records.js`, its tests and the app's sync. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/records.svg) · [dark](/architecture/diagrams/records.dark.svg).*
 
 **Text description.** Every change to a record goes through one module, `records.js`, whether it comes from the app, an Inbox approval, a rule, a tool or an import. That module:
 - gives every write a unique revision;
@@ -30,7 +30,7 @@ The app keeps the revision it last saw and sends it back. A refusal is kept as a
 
 ![Backups, recovery and erasure: weekly exports with manifest checks and a staleness alarm, point-in-time recovery, and in the experimental knowledge graph, sealed content with a key per record, erasure by key destruction recorded in an append-only ledger, restores that never resurrect erased content, and two independent recovery keys.](/architecture/diagrams/recovery.svg)
 
-*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): backups, the knowledge-graph foundation, erasure and recovery keys. Checked against source: 22 December 2026.*
+*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): backups, the knowledge-graph foundation, erasure and recovery keys. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/recovery.svg) · [dark](/architecture/diagrams/recovery.dark.svg).*
 
 **Text description.** Tables are exported to long-term storage weekly. Each export is checked against a manifest of hashes, and an alarm fires if backups go stale. Tables also keep point-in-time recovery.
 

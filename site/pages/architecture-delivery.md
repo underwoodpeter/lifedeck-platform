@@ -10,21 +10,18 @@ How code reaches production matters as much as the code. LifeDeck keeps develope
 
 ## From source to production
 
-![From source to production: the public lifedeck-platform repository and a private, encrypted deployment configuration; a credential-free build; the owner's review and signed approval; a separate publisher that backs up, pauses writes, deploys exactly what was approved, verifies and reopens; release windows for routine releases; rollback rules; the public export with its scans; and a planned independent release verifier.](/architecture/diagrams/delivery.svg)
+![From source to production in five numbered stages: 1 a release tag of lifedeck-platform, whose public code comes from private development through the scanned public export; 2 a credential-free build with the private configuration; 3 the owner's review and signed approval; 4 the separate publisher, which also applies the rollback rules and runs in owner-opened release windows; 5 the owner's instance. A planned independent release verifier.](/architecture/diagrams/delivery.svg)
 
-*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): release manifests, rollback rules and the public export. The build, owner review, publisher and release windows are from the owner's deployment, v0.1.1 and v0.1.2 (source not yet public). Checked against source: 22 December 2026.*
+*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): release manifests, rollback rules and the public export. The build, owner review, publisher and release windows are from the owner's deployment, v0.1.1 and v0.1.2 (source not yet public). Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/delivery.svg) · [dark](/architecture/diagrams/delivery.dark.svg).*
 
-**Text description.**
-1. **Source:** generic code lives in the public lifedeck-platform repository and is released as tags. Each tag carries a manifest of the storage formats it reads and writes, and the oldest release it can roll back to.
-2. **Configuration:** a deployment's own configuration is private and encrypted.
-3. **Build:** a release is built without any cloud credentials, into a deterministic bundle.
-4. **Approval:** the owner reviews the exact change set and signs an approval.
-5. **Publishing:** a separate publisher, which developers and agents can't change, then backs up data, pauses writes, deploys exactly what was approved, verifies the deployed code and reopens writes.
-6. **Routine releases:** these can run inside a release window the owner opens.
-7. **Rollback:** a rollback requires storage compatibility, never just an older tag.
-8. **Public code:** it is exported from private development with privacy, secret, identity and history scans.
+**Text description.** The workflow has five numbered stages.
+1. **Release tag:** generic code is released from the public lifedeck-platform repository as a tag. Each tag carries a manifest of the storage formats it reads and writes, and the oldest release it can roll back to. Public code originates in the owner's private development repository and reaches the public repository only through the public export: one new commit at a time, with privacy, secret, identity and history scans.
+2. **Build:** a release is built from the tag and the deployment's private, encrypted configuration, without any cloud credentials, into a deterministic bundle.
+3. **Owner review:** the owner reviews the exact change set and signs an approval.
+4. **Publisher:** a separate publisher, which developers and agents can't change, backs up data, pauses writes, deploys exactly what was approved, verifies the deployed code and reopens writes.
+5. **The owner's instance** runs the verified release.
 
-An independent release verifier and app-only publication are planned.
+Routine releases can run inside a release window the owner opens. A rollback also goes through the publisher, which applies the rollback rules: storage compatibility, never just an older tag. An independent release verifier and app-only publication are planned.
 
 **What this does not claim:** the independent release verifier isn't installed. Today's protection of public repositories is the scanning gate on every publishing checkout, and repository settings that require a pull request with passing checks.
 

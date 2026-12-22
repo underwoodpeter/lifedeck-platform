@@ -12,7 +12,7 @@ One LifeDeck instance serves one owner. It is a set of managed services in the o
 
 ![Runtime architecture of an instance: CloudFront serves the web app; API Gateway checks the sign-in token; the API, Inbox and ingest functions; records, Inbox, decision journal and experimental knowledge-graph tables; images by signed links; Amazon Bedrock through the model layer; a scheduler and email alerts.](/architecture/diagrams/runtime.svg)
 
-*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026); the owner-only access check from the owner's deployment, v0.1.1 and later (source not yet public). Checked against source: 22 December 2026.*
+*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026); the owner-only access check from the owner's deployment, v0.1.1 and later (source not yet public). Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/runtime.svg) · [dark](/architecture/diagrams/runtime.dark.svg).*
 
 **Text description.** A request from the web app reaches CloudFront, which serves the app from a private bucket, and API Gateway, which checks the sign-in token before any code runs. Three functions sit behind it:
 - **the API:** records, settings and AI features;
@@ -29,7 +29,7 @@ Data lives in DynamoDB tables for records, the Inbox and the decision journal, p
 
 ![Access and privacy boundaries: sign-in checked first; owner-only access (deployed, source not yet public); guest sharing disabled; protected values masked; images by signed links; AI in the same account; LifeDeck Share planned; the website and demo in separate stacks; LifeDeck Admin with no public endpoint.](/architecture/diagrams/access.svg)
 
-*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026); owner-only access and disabled guest sharing from the owner's deployment, v0.1.1 and later (source not yet public); {{link:admin-v100|LifeDeck Admin v1.0.0}}. Checked against source: 22 December 2026.*
+*Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026); owner-only access and disabled guest sharing from the owner's deployment, v0.1.1 and later (source not yet public); {{link:admin-v100|LifeDeck Admin v1.0.0}}. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/access.svg) · [dark](/architecture/diagrams/access.dark.svg).*
 
 **Text description.** Each LifeDeck instance runs in its owner's own AWS account, with no LifeDeck service in between. The owner signs in, and API Gateway checks the token before any code runs. Every route then identifies the owner positively and refuses every other account before any lookup.
 

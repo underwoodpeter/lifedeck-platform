@@ -28,7 +28,7 @@ export const diagrams = [
     ],
     boxes: [
       { id: "web", x: 40, y: 90, w: 190, h: 70, label: "Web app", lines: ["any browser"], status: "context" },
-      { id: "admin", x: 40, y: 190, w: 190, h: 80, label: "LifeDeck Admin", lines: ["iPhone / iPad companion", "Face ID, device keys"], status: "context" },
+      { id: "admin", x: 40, y: 185, w: 190, h: 95, label: "LifeDeck Admin", lines: ["iPhone / iPad companion", "Face ID, device keys"], status: "implemented" },
       { id: "computer", x: 40, y: 300, w: 190, h: 90, label: "Owner's computer", lines: ["Admin backend", "optional mail agent"], status: "context" },
       { id: "instance", x: 300, y: 90, w: 360, h: 150, label: "LifeDeck instance", lines: ["web app · API · records", "Inbox · decision journal", "rules and suggestions", "safety guard · masking"], status: "implemented" },
       { id: "models", x: 300, y: 270, w: 170, h: 90, label: "AI models", lines: ["Amazon Bedrock,", "in the same account"], status: "implemented" },
@@ -40,7 +40,7 @@ export const diagrams = [
     ],
     arrows: [
       { from: [230, 125], to: [300, 140], label: "HTTPS", labelAt: [265, 116] },
-      { from: [135, 270], to: [135, 300], label: "private network", labelAt: [140, 288], anchor: "start" },
+      { from: [135, 280], to: [135, 300], label: "private network", labelAt: [140, 294], anchor: "start" },
       { from: [230, 345], to: [300, 210], label: "proposals", labelAt: [265, 262] },
       { from: [385, 240], to: [385, 270], label: "" },
       { from: [575, 240], to: [575, 270], label: "" },
@@ -159,31 +159,38 @@ export const diagrams = [
       { id: "ai", x: 340, y: 330, w: 260, h: 80, label: "AI in the same account", lines: ["no third-party AI service"], status: "implemented" },
       { id: "share", x: 40, y: 430, w: 560, h: 70, label: "LifeDeck Share: an isolated sharing module", lines: ["typed, minimal projections; revocable grants"], status: "planned" },
       { id: "public", x: 650, y: 80, w: 290, h: 110, label: "Website and demo", lines: ["separate stacks, restricted roles,", "no personal data, no scripts", "on the website"], status: "context" },
-      { id: "adminapp", x: 650, y: 230, w: 290, h: 130, label: "LifeDeck Admin", lines: ["no public endpoint;", "private network to the owner's", "computer; device-signed requests,", "Face ID for every change"], status: "context" },
+      { id: "adminapp", x: 650, y: 230, w: 290, h: 130, label: "LifeDeck Admin", lines: ["no public endpoint;", "private network to the owner's", "computer; device-signed requests,", "Face ID for every change"], status: "implemented" },
     ],
     arrows: [{ from: [300, 120], to: [340, 120] }],
   },
   {
-    id: "delivery", width: W, height: 560,
+    id: "delivery", width: W, height: 640,
     title: "From source to production",
-    desc: "Generic code lives in the public lifedeck-platform repository and is released as tags, each with a manifest of the storage formats it reads and writes and the oldest release it can roll back to. A deployment's own configuration is private and encrypted. A release is built without any cloud credentials into a deterministic bundle. The owner reviews the exact change set and signs an approval; a separate publisher, which developers and agents can't change, then backs up data, pauses writes, deploys exactly what was approved, verifies the deployed code and reopens writes. Routine releases can run inside a release window the owner opens. A rollback requires storage compatibility, never just an older tag. Public code is exported from private development with privacy, secret, identity and history scans. An independent release verifier and app-only publication are planned.",
-    groups: [],
+    desc: "The workflow has five numbered stages. (1) Generic code is released from the public lifedeck-platform repository as a tag, with a manifest of the storage formats it reads and writes and the oldest release it can roll back to. Public code originates in the owner's private development repository and reaches the public repository only through the public export, as one new commit at a time with privacy, secret, identity and history scans. (2) A release is built from the tag and the deployment's private, encrypted configuration, without any cloud credentials, into a deterministic bundle. (3) The owner reviews the exact change set and signs an approval. (4) A separate publisher, which developers and agents can't change, backs up data, pauses writes, deploys exactly what was approved, verifies the deployed code and reopens writes. (5) The owner's instance runs the verified release. Routine releases can run inside a release window the owner opens. A rollback also goes through the publisher, which applies the rollback rules: storage compatibility, never just an older tag. An independent release verifier and app-only publication are planned.",
+    groups: [{ x: 20, y: 40, w: 290, h: 280, label: "How public code is published" }],
     boxes: [
-      { id: "repo", x: 30, y: 60, w: 260, h: 100, label: "lifedeck-platform", lines: ["generic code, release tags,", "storage-format manifest"], status: "implemented" },
-      { id: "config", x: 30, y: 360, w: 260, h: 80, label: "Deployment configuration", lines: ["private, encrypted"], status: "implemented" },
-      { id: "build", x: 340, y: 120, w: 260, h: 100, label: "Build", lines: ["no cloud credentials,", "deterministic bundle"], status: "deployed" },
-      { id: "approve", x: 650, y: 60, w: 280, h: 90, label: "Owner review", lines: ["exact change set,", "signed approval"], status: "deployed" },
-      { id: "publisher", x: 650, y: 190, w: 280, h: 140, label: "Publisher", lines: ["separate, owner-controlled;", "backup, pause writes, deploy", "exactly what was approved,", "verify, reopen"], status: "deployed" },
-      { id: "window", x: 650, y: 370, w: 280, h: 80, label: "Release windows", lines: ["routine releases only"], status: "deployed" },
-      { id: "instance", x: 340, y: 270, w: 260, h: 80, label: "The owner's instance", status: "context" },
-      { id: "rollback", x: 340, y: 390, w: 260, h: 80, label: "Rollback rules", lines: ["storage compatibility first"], status: "implemented" },
-      { id: "export", x: 30, y: 210, w: 260, h: 100, label: "Public export", lines: ["privacy, secret, identity", "and history scans"], status: "implemented" },
-      { id: "gate", x: 30, y: 480, w: 560, h: 60, label: "Independent release verifier and app-only publication", status: "planned" },
+      { id: "private", x: 40, y: 70, w: 250, h: 70, label: "Private development", lines: ["the owner's private repository"], status: "context" },
+      { id: "export", x: 40, y: 180, w: 250, h: 120, label: "Public export", lines: ["one new commit at a time;", "privacy, secret, identity", "and history scans"], status: "implemented" },
+      { id: "repo", x: 40, y: 360, w: 250, h: 100, label: "1  Release tag", lines: ["lifedeck-platform; manifest", "of storage formats"], status: "implemented" },
+      { id: "config", x: 40, y: 490, w: 250, h: 80, label: "Deployment configuration", lines: ["private, encrypted"], status: "implemented" },
+      { id: "build", x: 350, y: 360, w: 250, h: 110, label: "2  Build", lines: ["no cloud credentials,", "deterministic bundle"], status: "deployed" },
+      { id: "approve", x: 650, y: 60, w: 280, h: 100, label: "3  Owner review", lines: ["exact change set,", "signed approval"], status: "deployed" },
+      { id: "publisher", x: 650, y: 200, w: 280, h: 150, label: "4  Publisher", lines: ["separate, owner-controlled;", "backup, pause writes, deploy", "exactly what was approved,", "verify, reopen"], status: "deployed" },
+      { id: "instance", x: 350, y: 200, w: 250, h: 100, label: "5  The owner's instance", lines: ["runs the verified release"], status: "context" },
+      { id: "window", x: 650, y: 390, w: 280, h: 90, label: "Release windows", lines: ["routine releases only"], status: "deployed" },
+      { id: "rollback", x: 350, y: 510, w: 250, h: 90, label: "Rollback rules", lines: ["storage compatibility first"], status: "implemented" },
+      { id: "gate", x: 650, y: 510, w: 280, h: 90, label: "Independent release verifier", lines: ["and app-only publication"], status: "planned" },
     ],
     arrows: [
-      { from: [290, 120], to: [340, 150] }, { from: [290, 390], to: [340, 200] }, { from: [600, 150], to: [650, 105] },
-      { from: [790, 150], to: [790, 190] }, { from: [650, 280], to: [600, 305] }, { from: [790, 370], to: [790, 330], dashed: true },
-      { from: [160, 210], to: [160, 160], label: "one new commit", labelAt: [168, 190], anchor: "start" },
+      { from: [165, 140], to: [165, 180] },
+      { from: [165, 300], to: [165, 360], label: "one new commit", labelAt: [173, 335], anchor: "start" },
+      { from: [290, 410], to: [350, 410] },
+      { from: [290, 530], to: [350, 450] },
+      { from: [600, 380], to: [650, 130] },
+      { from: [790, 160], to: [790, 200] },
+      { from: [650, 275], to: [600, 255] },
+      { from: [790, 390], to: [790, 350], dashed: true, label: "opens", labelAt: [820, 375] },
+      { from: [600, 520], to: [660, 350], dashed: true, label: "applied by the publisher", labelAt: [475, 498] },
     ],
   },
   {
@@ -206,6 +213,30 @@ export const diagrams = [
       { from: [785, 170], to: [785, 210] }, { from: [635, 310], to: [635, 350] },
     ],
   },
+  {
+    id: "evidence-firewall", width: W, height: 540,
+    title: "The Evidence Firewall (conceptual)",
+    desc: "A conceptual illustration of the evidence admission principle. Many things happen in LifeDeck: the owner approves, rejects or undoes Inbox items; models extract and suggest; automatic runs and rules act in shadow; agents and imports deliver data. Only one of these passes the Evidence Firewall into the evidence that learning uses: the owner's explicit decisions, as recorded in the decision journal with who made them and under what authority. Model output, automatic outcomes, shadow results, agent actions and imported data are kept and explained, but are never evidence and never authority. Learning produces only suggestions, which return to the owner as decisions. This prevents AI-generated assumptions from becoming self-reinforcing facts.",
+    groups: [{ x: 360, y: 40, w: 240, h: 450, label: "The Evidence Firewall" }],
+    boxes: [
+      { id: "owner", x: 30, y: 70, w: 280, h: 90, label: "The owner's explicit decisions", lines: ["approve, reject, undo;", "journaled with authority"], status: "implemented" },
+      { id: "model", x: 30, y: 190, w: 280, h: 60, label: "Model output", lines: ["extractions, suggestions"], status: "context" },
+      { id: "auto", x: 30, y: 270, w: 280, h: 60, label: "Automatic outcomes", lines: ["auto-runs, shadow results"], status: "context" },
+      { id: "agents", x: 30, y: 350, w: 280, h: 60, label: "Agent actions", lines: ["companions, integrations"], status: "context" },
+      { id: "imports", x: 30, y: 430, w: 280, h: 50, label: "Imported data", status: "context" },
+      { id: "admit", x: 380, y: 85, w: 200, h: 60, label: "Admitted", lines: ["as evidence"], status: "implemented" },
+      { id: "refuse", x: 380, y: 270, w: 200, h: 120, label: "Not evidence", lines: ["kept and explained,", "never evidence,", "never authority"], status: "implemented" },
+      { id: "evidence", x: 650, y: 70, w: 280, h: 90, label: "Evidence index", lines: ["derived from the journal,", "rebuildable"], status: "implemented" },
+      { id: "learn", x: 650, y: 200, w: 280, h: 90, label: "Learning", lines: ["rule suggestions only"], status: "implemented" },
+      { id: "back", x: 650, y: 330, w: 280, h: 90, label: "Back to the owner", lines: ["a suggestion becomes a rule", "only by the owner's decision"], status: "implemented" },
+    ],
+    arrows: [
+      { from: [310, 115], to: [380, 115] }, { from: [310, 220], to: [380, 300] }, { from: [310, 300], to: [380, 320] },
+      { from: [310, 380], to: [380, 345] }, { from: [310, 455], to: [380, 370] },
+      { from: [580, 115], to: [650, 115] }, { from: [790, 160], to: [790, 200] }, { from: [790, 290], to: [790, 330] },
+    ],
+    notes: [{ x: 650, y: 470, text: "Conceptual: the parts shown are implemented;", anchor: "start" }, { x: 650, y: 488, text: "the drawing simplifies their flow.", anchor: "start" }],
+  },
 ];
 
 // ── Rendering ────────────────────────────────────────────────────────────────
@@ -216,7 +247,7 @@ const THEMES = {
     status: { implemented: "#4cc38a", deployed: "#6ea8fe", experimental: "#f0a94b", disabled: "#9aa3af", planned: "#b794f6", context: "#a3b1c2" } },
 };
 const DASH = { implemented: null, deployed: null, experimental: "7 4", disabled: "3 4", planned: "2 4", context: null };
-export const STATUS_WORD = { implemented: "Implemented", deployed: "Deployed, source not yet public", experimental: "Experimental", disabled: "Disabled", planned: "Planned", context: "" };
+export const STATUS_WORD = { implemented: "Implemented", deployed: "Deployed, source not yet public", experimental: "Experimental", disabled: "Disabled", planned: "Planned", context: "Context: for orientation" };
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 const x = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -240,7 +271,7 @@ export function renderSVG(d, themeName = "light") {
   for (const b of d.boxes) {
     const c = t.status[b.status], dash = DASH[b.status], word = STATUS_WORD[b.status];
     out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${b.status === "context" ? t.panel : t.fill}" stroke="${c}" stroke-width="${b.status === "context" ? 1.2 : 2}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`);
-    const lines = b.lines || [], tag = b.status !== "context" && b.status !== "implemented" ? 1 : 0;
+    const lines = b.lines || [], tag = b.status !== "context" ? 1 : 0;
     const total = 1 + lines.length + tag, lh = 16, top = b.y + b.h / 2 - ((total - 1) * lh) / 2 + 5;
     const cx = b.x + b.w / 2;
     out.push(`<text x="${cx}" y="${top}" text-anchor="middle" font-size="14" font-weight="700" fill="${t.ink}">${x(b.label)}</text>`);
@@ -257,10 +288,10 @@ export function renderSVG(d, themeName = "light") {
   for (const n of d.notes || []) out.push(`<text x="${n.x}" y="${n.y}" font-size="12" text-anchor="${n.anchor || "start"}" fill="${t.muted}">${x(n.text)}</text>`);
   // Legend: outline style and word for each status.
   let lx = 20; const ly = d.height + 12;
-  for (const s of ["implemented", "deployed", "experimental", "disabled", "planned"]) {
-    out.push(`<rect x="${lx}" y="${ly}" width="22" height="14" rx="3" fill="${t.fill}" stroke="${t.status[s]}" stroke-width="2"${DASH[s] ? ` stroke-dasharray="${DASH[s]}"` : ""}/>`);
+  for (const s of ["implemented", "deployed", "experimental", "disabled", "planned", "context"]) {
+    out.push(`<rect x="${lx}" y="${ly}" width="22" height="14" rx="3" fill="${s === "context" ? t.panel : t.fill}" stroke="${t.status[s]}" stroke-width="${s === "context" ? 1.2 : 2}"${DASH[s] ? ` stroke-dasharray="${DASH[s]}"` : ""}/>`);
     out.push(`<text x="${lx + 28}" y="${ly + 11}" font-size="11.5" fill="${t.muted}">${x(STATUS_WORD[s])}</text>`);
-    lx += 28 + STATUS_WORD[s].length * 6.1 + 24;
+    lx += 28 + STATUS_WORD[s].length * 6.0 + 18;
   }
   out.push("</svg>");
   return out.join("\n") + "\n";

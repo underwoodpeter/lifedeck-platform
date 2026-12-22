@@ -81,6 +81,7 @@ Each decision below records the choice, the alternatives considered, why the cho
   - a system that learns from its own actions can reinforce its own mistakes and grant itself authority;
   - keeping evidence to human decisions keeps learning anchored and auditable.
 - **Trade-offs:** slower learning, and some useful signals are deliberately ignored.
+- **In depth:** [the Evidence Firewall](/architecture/evidence-firewall/), a named architectural principle.
 
 ## DD-06: Automation earns trust in shadow
 

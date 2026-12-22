@@ -47,7 +47,10 @@ footer p { margin: 0 0 6px; }
 main img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 main img[src*="/screenshots/"] { max-width: 300px; border-radius: 18px; margin: 0 12px 12px 0; vertical-align: top; }
 /* Architecture diagrams: a light and a dark rendering (<picture>), each with its own background. */
-main a.diagram { display: block; margin: 16px 0; }
+main a.diagram { display: block; margin: 16px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 main a.diagram img { width: 100%; background: transparent; }
+/* On a phone a diagram keeps a readable size and scrolls sideways inside its own box; the page
+   itself never scrolls sideways. Tap it (or "Full size") to open the standalone SVG and zoom. */
+@media (max-width: 700px) { main a.diagram img { width: 720px; max-width: none; } main a.diagram::after { content: "Swipe to see the whole diagram · tap for full size"; display: block; font-size: 13px; color: var(--muted); margin-top: 4px; } }
 .status-legend li { margin: 2px 0; }
 

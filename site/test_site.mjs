@@ -36,10 +36,10 @@ test("the pages, the first showcase and the 404 page are built", () => {
 // for every diagram its source and review date and a text description. Nothing planned is a protection.
 test("architecture: every page and diagram, both colour schemes, captions with source and review date, text descriptions", async () => {
   const { diagrams } = await import("./architecture/diagrams.mjs");
-  assert.equal(diagrams.length, 8, "eight diagrams");
-  for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery", "architecture/decisions"])
+  assert.equal(diagrams.length, 9, "eight architecture diagrams and the Evidence Firewall illustration");
+  for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "architecture/decisions"])
     assert.ok(fs.existsSync(path.join(DIST, p, "index.html")), p);
-  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery"].map(p => page(`${p}/index.html`)).join("\n");
+  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall"].map(p => page(`${p}/index.html`)).join("\n");
   for (const d of diagrams) {
     for (const v of [`${d.id}.svg`, `${d.id}.dark.svg`]) {
       const svg = read(path.join(DIST, "architecture/diagrams", v));
@@ -54,10 +54,22 @@ test("architecture: every page and diagram, both colour schemes, captions with s
     assert.match(after, /<img src="\/architecture\/diagrams\/[a-z-]+\.svg" alt="[^"]{60,}"/, `${d.id} has alt text`);
     assert.match(after, /Source: .*`?<code>[0-9a-f]{7}<\/code>`?.*Checked against source: \d{1,2} \w+ 2026/, `${d.id} names its source commit and review date`);
     assert.match(after, /<strong>Text description\.<\/strong>/, `${d.id} has a text description`);
+    assert.match(after, new RegExp(`Full size: <a href="/architecture/diagrams/${d.id}\\.svg">light</a> · <a href="/architecture/diagrams/${d.id}\\.dark\\.svg">dark</a>`), `${d.id} offers both standalone SVGs`);
+    // Every box says its status in words (implemented included); the legend explains context.
+    const svg = read(path.join(DIST, "architecture/diagrams", `${d.id}.svg`));
+    const boxes = d.boxes.filter(b => b.status !== "context").length, words = (svg.match(/font-weight="700" fill="#[0-9a-f]{6}">(IMPLEMENTED|DEPLOYED, SOURCE NOT YET PUBLIC|EXPERIMENTAL|DISABLED|PLANNED)</g) || []).length;
+    assert.equal(words, boxes, `${d.id}: every non-context box states its status in words`);
+    assert.match(svg, /Context: for orientation/);
   }
   // Statuses are explained, and pages say what they don't claim.
   const overview = page("architecture/index.html");
   for (const w of ["Implemented", "Deployed, source not yet public", "Experimental", "Disabled", "Planned"]) assert.ok(overview.includes(`<strong>${w}:</strong>`), w);
+  // The landing page: principles first, the founder and architect, the context diagram before the status legend, the vocabulary, downloads.
+  for (const h of ["Owner sovereignty", "Intelligence separate from authority", "Evidence-based learning", "Model independence", "Data integrity and recovery"]) assert.ok(overview.includes(`>${h}</h3>`), h);
+  assert.match(overview, /Peter Underwood — Founder and Architect of LifeDeck/);
+  assert.ok(overview.indexOf("context.dark.svg") < overview.indexOf("How to read the status"), "the context diagram comes before the status legend");
+  for (const c of ["Owner Sovereignty", "Evidence Firewall", "Authority Boundary", "Governed Execution", "Model Independence", "Erasure Integrity", "Owner-Controlled Publication"]) assert.ok(overview.includes(`<strong>${c}</strong>`), c);
+  assert.match(overview, /isn't a commercial product or service, it holds no formal certification, and no provider whose services it uses has reviewed or endorsed it/);
   assert.ok(pages.includes("<strong>What this does not claim:</strong>"));
   assert.match(page("architecture/decisions/index.html"), /DD-12/);
   assert.match(page("index.html"), /href="\/architecture\/"/, "in the navigation");
