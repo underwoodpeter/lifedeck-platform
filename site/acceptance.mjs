@@ -10,7 +10,7 @@ const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
 const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"],
   ["/architecture/", "architecture"], ["/architecture/instance/", "architecture-instance"], ["/architecture/data/", "architecture-data"],
-  ["/architecture/intelligence/", "architecture-intelligence"], ["/architecture/delivery/", "architecture-delivery"], ["/architecture/evidence-firewall/", "architecture-evidence-firewall"], ["/architecture/data/model/", "architecture-data-model"], ["/architecture/data/storage/", "architecture-data-storage"], ["/architecture/decisions/", "architecture-decisions"]];
+  ["/architecture/intelligence/", "architecture-intelligence"], ["/architecture/delivery/", "architecture-delivery"], ["/architecture/evidence-firewall/", "architecture-evidence-firewall"], ["/architecture/data/model/", "architecture-data-model"], ["/architecture/data/storage/", "architecture-data-storage"], ["/ai-best-practices/", "ai-best-practices"], ["/architecture/decisions/", "architecture-decisions"]];
 const results = [];
 const rec = (engine, view, name, ok, detail) => results.push({ engine, view, name, ok: !!ok, ...(detail ? { detail } : {}) });
 
@@ -37,7 +37,7 @@ async function run(engine, view) {
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
         rec(engine, `${view}/${scheme}`, `${name}: no horizontal scrolling`, fits);
         const nav = await page.locator("nav a").count();
-        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 8);
+        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 9);
         // Images are lazy: each is scrolled into view, then waited on until it has loaded or
         // failed (its own load/error event, at most 15 s), and must have real dimensions. No
         // timing guess: a slow network only waits longer; a broken image still fails.

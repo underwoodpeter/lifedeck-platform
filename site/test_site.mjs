@@ -103,7 +103,7 @@ test("the positioning is stated: ownership, privacy, sovereignty, model independ
   for (const w of ["personal intelligence architecture", "Individual ownership", "Privacy", "Data sovereignty", "Model independence"]) assert.ok(home.includes(w), w);
   assert.match(home, /not<\/strong> a commercial product, a subscription service or a hosted SaaS offering/);
   for (const f of html) assert.match(read(f), /not a commercial product, subscription service or hosted service/);
-  for (const f of html) assert.ok(!/\b(pricing|buy now|sign up now|subscribe now|free trial|plans? start|per month)\b/i.test(read(f)), path.relative(DIST, f));
+  for (const f of html) assert.ok(!/\b(our pricing|pricing plans?|buy now|sign up now|subscribe now|free trial|plans? start|per month)\b/i.test(read(f)), path.relative(DIST, f));   // commercial phrases; 'pricing' alone can describe a provider (AI Best Practices §3)
 });
 
 test("the principles page is the repository's own document", () => {
@@ -300,4 +300,18 @@ test("data architecture: no storage internals in the public data pages and diagr
   const banned = [/\b[A-Z][A-Z_]{2,}#/, /\bGSI\d/, /\bg\dpk\b/, /\bexpiresAt\b/, /\bPK\b|\bSK\b/, /tripdeck/i, /PendingEvents|IntelTable|GraphKeys/, /status-index/,
     /\btravelerIds?\b|\bparentEventId\b|\breservationId\b|\braw_json\b/, /LIFEDECK_SCHEMA|records\.js|graph\.js|pending\.js/];
   for (const f of files) { const s = read(path.join(DIST, f)); for (const re of banned) assert.doesNotMatch(s, re, `${f}: ${re}`); }
+});
+
+test("AI Best Practices: a top-level page, independent of the implementation, with its title, quote, twelve principles and attribution", () => {
+  const html = page("ai-best-practices/index.html");
+  assert.match(html, /<title>AI Best Practices — LifeDeck<\/title>/);
+  assert.match(html, /<a href="\/ai-best-practices\/" aria-current="page">AI Best Practices<\/a>/, "in the navigation, current");
+  assert.match(page("index.html"), /<a href="\/ai-best-practices\/">AI Best Practices<\/a>/, "in every page's navigation");
+  assert.match(html, /<blockquote><p>Artificial intelligence may be provided by others\. Personal intelligence should belong to the individual\.<\/p><\/blockquote>/);
+  const heads = [...html.matchAll(/<h2[^>]*>(\d+)\. ([^<]+)<\/h2>/g)].map(m => Number(m[1]));
+  assert.deepEqual(heads, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.match(html, /They do not require the adoption of LifeDeck or any particular AI platform\./);
+  assert.match(html, /Living document/i);
+  assert.match(html, /Peter Underwood — Founder and Architect of LifeDeck/);
+  assert.match(page("architecture/index.html"), /<title>Architecture and design · LifeDeck<\/title>/, "other pages keep the site's title format");
 });
