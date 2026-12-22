@@ -40,8 +40,8 @@ const layers = (() => {
   const dec = g(2, 1, "Decisions", ["actor and authority"], "implemented");
   const ev = g(2, 2, "Evidence and rules", ["explicit decisions only;", "suggestions"], "implemented");
   return {
-    id: "data-layers", width: W, height: 520, title: "Three logical layers",
-    desc: "LifeDeck's data has three logical responsibilities, which need not be three databases. The Personal Knowledge Graph holds subjects (people, organisations, accounts, places and things), their identifiers and their relationships over time; it is experimental, holding synthetic data only. The Personal Record Store holds dated records (travel, appointments, bills, payments, documents), observations such as home readings, and files; it is implemented. The Governance and Evidence Journal holds proposals, decisions with their actor and authority, and the evidence and rules learned from explicit owner decisions; it is implemented. Decisions change records, and in the experimental graph, subjects. Records referring to subjects by a stable id instead of by text is planned.",
+    id: "data-layers", width: W, height: 540, title: "Three logical layers",
+    desc: "LifeDeck's data has three logical responsibilities, which need not be three databases. The Personal Knowledge Graph holds subjects (people, organisations, accounts, places and things), their identifiers and their relationships over time; it is experimental, holding synthetic data only. The Personal Record Store holds dated records (travel, appointments, bills, payments, documents), observations such as home readings, and files; it is implemented. The Governance and Evidence Journal holds proposals, decisions with their actor and authority, and the evidence and rules learned from explicit owner decisions; it is implemented. Decisions change records, and in the experimental graph, subjects. Records referring to subjects by a stable id instead of by text is planned. Two target invariants apply: one authoritative source for every entity and fact, and projections that are never writable. Today these are not yet met: passports, payment cards and personal items each have more than one writable copy.",
     groups: [{ x: 20, y: 50, w: 300, h: 380, label: "Personal Knowledge Graph" }, { x: 330, y: 50, w: 300, h: 380, label: "Personal Record Store" }, { x: 640, y: 50, w: 300, h: 380, label: "Governance and Evidence Journal" }],
     boxes: [subj, rels, ids, recs, obs, files, prop, dec, ev],
     arrows: [
@@ -49,20 +49,22 @@ const layers = (() => {
       { from: [660, 250], to: [610, 180], label: "changes", labelAt: [640, 212], anchor: "middle" },
       { from: [350, 140], to: [300, 140], dashed: true },
     ],
-    notes: [{ x: 480, y: 462, text: "Dashed: records referring to subjects by a stable id (planned). Logical responsibilities, not separate databases.", anchor: "middle" }, { x: 480, y: 480, text: "One authoritative source for every entity and fact; views and indexes are rebuilt from it, never written on their own.", anchor: "middle" }],
+    notes: [{ x: 480, y: 452, text: "Dashed: records referring to subjects by a stable id (planned). Logical responsibilities, not separate databases.", anchor: "middle" },
+      { x: 480, y: 470, text: "Target invariants: one authoritative source for every entity and fact; projections are never writable.", anchor: "middle" },
+      { x: 480, y: 488, text: "Not yet met: passports, payment cards and personal items each have more than one writable copy today.", anchor: "middle" }],
   };
 })();
 
 // ── Domain models ──────────────────────────────────────────────────────────
 const people = (() => {
-  const person = box("person", 1, 0, "Person", ["a traveller or household member"], "implemented");
+  const person = box("person", 1, 0, "Person", ["a traveller or household member"], "implemented", { x: 365, w: 230 });
   const cit = box("cit", 0, 0, "Citizenship", ["a country, with dates"], "planned");
   const doc = box("doc", 0, 1, "Identity document", ["passport, licence, trusted", "traveller card, vaccination"], "implemented", { h: 90 });
   const visa = box("visa", 2, 1, "Visa or entry permission", ["by country, with validity"], "implemented");
-  const hh = box("hh", 2, 0, "Household", ["who decides for whom"], "experimental");
+  const hh = box("hh", 2, 0, "Household", ["membership only; authority", "is recorded separately"], "experimental", { h: 90 });
   return {
     id: "data-people", width: W, height: 440, title: "People and identity documents",
-    desc: "A person (a traveller or household member) holds zero or more identity documents, so several passports, driving licences, trusted-traveller cards and vaccination records are possible; each document belongs to exactly one person. A person is granted zero or more visas or entry permissions; each belongs to one person. A person can hold several citizenships, each a country with dates; citizenship as its own entity is planned (today a passport implies it). Persons belong to households, which record who decides for whom; households are experimental. Linking a visa to the passport it was issued against is planned. Today a passport can be recorded twice, inside the person and as a document; making the document the one authoritative record is planned.",
+    desc: "A person (a traveller or household member) holds zero or more identity documents, so several passports, driving licences, trusted-traveller cards and vaccination records are possible; each document belongs to exactly one person. A person is granted zero or more visas or entry permissions; each belongs to one person. A person can hold several citizenships, each a country with dates; citizenship as its own entity is planned (today a passport implies it). Persons belong to households; households are experimental. Membership never implies authority: who may decide for whom is a separate, explicit relationship. Linking a visa to the passport it was issued against is planned. Today a passport can be recorded twice, inside the person and as a document; making the document the one authoritative record is planned.",
     groups: [], boxes: [person, cit, doc, visa, hh],
     arrows: [
       rel(person, "l", cit, "r", ["one", "zeroOrMany"], "holds (planned)", { planned: true, labelAt: [307, 100] }),
@@ -71,7 +73,8 @@ const people = (() => {
       rel(person, "r", hh, "l", ["oneOrMany", "zeroOrMany"], "member of (experimental)", { labelAt: [652, 132] }),
       rel(visa, "l", doc, "r", ["zeroOrMany", "zeroOrOne"], "issued against (planned)", { planned: true, labelAt: [480, 258] }),
     ],
-    notes: [{ x: 40, y: 380, text: "Today a passport may be recorded twice (in the person and as a document); one authoritative document is planned.", anchor: "start" }],
+    notes: [{ x: 40, y: 372, text: "Household membership never implies decision-making authority; that is a separate, explicit relationship.", anchor: "start" },
+      { x: 40, y: 390, text: "Today a passport may be recorded twice (in the person and as a document); one authoritative document is planned.", anchor: "start" }],
   };
 })();
 
@@ -79,14 +82,14 @@ const travel = (() => {
   const trip = box("trip", 0, 0, "Trip", ["worked out from dates today;", "stored when linked to"], "planned", { h: 90 });
   const ev = box("ev", 1, 0, "Travel event", ["flight, stay, rental, rail,", "ferry, cruise, bus"], "implemented", { h: 90 });
   const person = box("person", 2, 0, "Person", ["see People"], "context");
-  const port = box("port", 0, 1, "Port call", ["one per cruise day"], "implemented");
+  const port = box("port", 0, 1, "Port call", ["a port visit; target: none on", "sea days, several in a day"], "implemented", { h: 90 });
   const rsv = box("rsv", 1, 1, "Reservation", ["the booking; cruises today,", "other kinds planned"], "deployed", { h: 90, x: 365, w: 230 });
   const bill = box("bill", 2, 1, "Bill", ["deposit or final payment;", "see Finance"], "context");
   const unit = box("unit", 1, 2, "Reservation unit", ["cabin, room or seat;", "assigned to people"], "deployed", { h: 90, x: 365, w: 230 });
   const sup = box("sup", 2, 2, "Supplier", ["cruise line, hotel, airline"], "planned");
   return {
     id: "data-travel", width: W, height: 520, title: "Travel and reservations",
-    desc: "A travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes one port call per day. A travel event has zero or more reservations, the commercial bookings, implemented for cruises with other kinds planned; each reservation has one or more travellers and one or more units (a cabin, room or seat) assigned to them, so a cruise can carry several reservations and several cabins. Reservations are deployed in the owner's instance; their source is not yet public. A reservation is linked to its deposit and final-payment bills. A trip is worked out from dates today; storing it, when something needs to link to it, is planned. The supplier as its own entity is planned.",
+    desc: "A travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes zero or more port calls. In the target model a port call is one port visit: sea days have none, and a day can have several. Today's implementation generates one entry per itinerary day. A travel event has zero or more reservations, the commercial bookings, implemented for cruises with other kinds planned; each reservation has one or more travellers and one or more units (a cabin, room or seat) assigned to them, so a cruise can carry several reservations and several cabins. Reservations are deployed in the owner's instance; their source is not yet public. A reservation is linked to its deposit and final-payment bills. A trip is worked out from dates today; storing it, when something needs to link to it, is planned. The supplier as its own entity is planned.",
     groups: [], boxes: [trip, ev, person, port, rsv, bill, unit, sup],
     arrows: [
       rel(trip, "r", ev, "l", ["zeroOrOne", "zeroOrMany"], "groups (planned)", { planned: true, labelAt: [307, 100] }),
@@ -113,13 +116,13 @@ const finance = (() => {
   const acct = box("acct", 2, 2, "Account", ["utility or bill account"], "implemented");
   return {
     id: "data-finance", width: W, height: 560, title: "Finance",
-    desc: "A funding account (a checking account or credit line) has one or more holders, so joint accounts are possible; account holding is recorded in the experimental graph. A person is the cardholder or authorized user of zero or more payment instruments (cards and bank accounts); virtual cards are linked to the card they belong to. Each instrument draws on exactly one funding account, and several cardholders can share one account. A bill is the obligation and is kept apart from the payments made against it: a bill is settled by zero or more payments, each made with zero or one instrument (cash has none) and paid to zero or one merchant (merchants are experimental). Payments are never matched by amount alone. Subscriptions are reconciled with their receipts and charged to an instrument. A bill is issued for an account; today that link is matched by name, and a recorded link is planned. Institutions as their own entity are planned. Loyalty accounts, recorded per member, are not shown.",
+    desc: "A funding account (a checking account or credit line) has one or more holders, so joint accounts are possible; account holding is recorded in the experimental graph. A person is the cardholder or authorized user of zero or more payment instruments (cards and bank accounts); virtual cards are linked to the card they belong to. Each instrument draws on exactly one funding account; an account has zero or more instruments, so several cardholders can share one account and an account can have none. A card has exactly one cardholder; a bank account used to pay is held by the account's holders. A bill is the obligation and is kept apart from the payments made against it: a bill is settled by zero or more payments, each made with zero or one instrument (cash has none) and paid to zero or one merchant (merchants are experimental). Payments are never matched by amount alone. Subscriptions are reconciled with their receipts and charged to an instrument. A bill is issued for an account; today that link is matched by name, and a recorded link is planned. Institutions as their own entity are planned. Loyalty accounts, recorded per member, are not shown.",
     groups: [], boxes: [person, fund, inst2, inst, pay, merch, sub, bill, acct],
     arrows: [
       rel(person, "r", fund, "l", ["oneOrMany", "zeroOrMany"], "holds (experimental)", { labelAt: [307, 100] }),
       rel(fund, "r", inst2, "l", ["zeroOrMany", "one"], "held at (planned)", { planned: true, labelAt: [652, 100] }),
       rel(person, "b", inst, "t", ["one", "zeroOrMany"], "cardholder or authorized user", { labelAt: [143, 176], anchor: "start" }),
-      rel(inst, "t", fund, "b", ["oneOrMany", "one"], "draws on", { fa: 0.9, fb: 0.4, labelAt: [410, 182] }),
+      rel(inst, "t", fund, "b", ["zeroOrMany", "one"], "draws on", { fa: 0.9, fb: 0.4, labelAt: [410, 182] }),
       rel(pay, "l", inst, "r", ["zeroOrMany", "zeroOrOne"], "made with", { labelAt: [307, 260] }),
       rel(pay, "r", merch, "l", ["zeroOrMany", "zeroOrOne"], "paid to", { labelAt: [652, 260] }),
       rel(bill, "t", pay, "b", ["one", "zeroOrMany"], "settled by", { labelAt: [488, 365], anchor: "start" }),
@@ -197,8 +200,8 @@ const graph = (() => {
   const key = box("key", 0, 2, "Data key", ["one per record"], "experimental");
   const ledger = box("ledger", 2, 2, "Erasure ledger", ["append-only"], "experimental");
   return {
-    id: "data-graph", width: W, height: 520, title: "Temporal knowledge graph",
-    desc: "The experimental knowledge graph, holding synthetic data only. An entity has a stable id, a type that never changes, and a status. It has one or more versions, hash-chained, each with valid time (when it was true in the world) and recorded time (when LifeDeck learned it). Each version's personal content is sealed under its own data key. Aliases (legacy ids and identifiers) resolve to one entity at a time. A relationship is typed, directed and dated, joins two entities, and is versioned like an entity; another endpoint is another relationship. Observations are dated facts about an entity. An erasure destroys the data keys of what it removes and is written to an append-only ledger, so a restored backup can't bring the content back; this is an experimental requirement, tested on synthetic data.",
+    id: "data-graph", width: W, height: 540, title: "Temporal knowledge graph",
+    desc: "The experimental knowledge graph, holding synthetic data only. An entity has a stable id, a type that never changes, and a status. It has one or more versions, hash-chained, each with valid time (when it was true in the world) and recorded time (when LifeDeck learned it). Each version's personal content is sealed under its own data key. Aliases (legacy ids and identifiers) resolve to one entity at a time. A relationship is typed, directed and dated, joins two entities, and is versioned like an entity; another endpoint is another relationship. Observations are dated facts about an entity. An erasure destroys the data keys of what it removes and is written to an append-only ledger. The design requires that a restored backup can't bring the content back; this is experimental, tested in drills on synthetic data only, and not yet a guarantee for the owner's records, which the graph doesn't hold.",
     groups: [], boxes: [ver, ent, alias, content, relB, obs, key, ledger],
     arrows: [
       rel(ent, "l", ver, "r", ["one", "oneOrMany"], "versions", { labelAt: [307, 100] }),
@@ -209,27 +212,28 @@ const graph = (() => {
       rel(ent, "r", obs, "t", ["one", "zeroOrMany"], "observed", { fa: 0.85, fb: 0.3, labelAt: [700, 180] }),
       rel(ledger, "l", key, "r", ["zeroOrOne", "oneOrMany"], "erasure destroys", { labelAt: [480, 422] }),
     ],
+    notes: [{ x: 40, y: 500, text: "Experimental, synthetic data only: erasure and restores that never bring erased content back are tested requirements, not yet guarantees.", anchor: "start" }],
   };
 })();
 
 // ── Governance, authority and evidence ─────────────────────────────────────
 const governance = (() => {
   const prop = box("prop", 0, 0, "Proposal", ["an Inbox item"], "implemented");
-  const cmd = box("cmd", 1, 0, "Command", ["one action, under a lock"], "implemented");
+  const cmd = box("cmd", 1, 0, "Command", ["runs at most once; done, failed,", "abandoned or held for review"], "implemented", { h: 90 });
   const dec = box("dec", 2, 0, "Decision", ["actor and authority"], "implemented");
   const auto = box("auto", 0, 1, "Automatic kind", ["switched on by the owner"], "implemented");
   const ev = box("ev", 1, 1, "Evidence", ["explicit owner", "decisions only"], "implemented", { h: 90 });
-  const done = box("done", 2, 1, "Completion", ["permanent, minimal, erasable"], "implemented");
+  const done = box("done", 2, 1, "Completion", ["permanent and minimal;", "erased with its decision"], "implemented", { h: 90 });
   const exec = box("exec", 0, 2, "Execution plan", ["records, executes nothing"], "experimental");
   const rule = box("rule", 1, 2, "Rule version", ["owner-approved, reversible"], "implemented");
   const sug = box("sug", 2, 2, "Rule suggestion", ["after repeated decisions"], "implemented");
   return {
     id: "data-governance", width: W, height: 560, title: "Governance, authority and evidence",
-    desc: "A proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock. Each command results in exactly one decision, which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record whose content can be erased. Automatic kinds, switched on by the owner, authorize routine automatic decisions. A decision becomes evidence only if it is an explicit owner decision; automatic outcomes and delegated authority never do. Evidence supports rule suggestions after repeated decisions; a suggestion becomes a versioned, reversible rule only when the owner approves it. Execution plans for rules run in shadow only: they record what they would do and execute nothing.",
+    desc: "A proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock. A command runs at most once and ends done, failed, abandoned or held for review; trying again is a new command. Only a command that is done results in a decision (zero or one per command), which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record, deleted with the decision under owner erasure. An undo is a new decision that supersedes the earlier one. Automatic kinds, switched on by the owner, authorize routine automatic decisions. A decision becomes evidence only if it is an explicit owner decision; automatic outcomes and delegated authority never do. Evidence supports rule suggestions after repeated decisions; a suggestion becomes a versioned, reversible rule only when the owner approves it. Execution plans for rules run in shadow only: they record what they would do and execute nothing.",
     groups: [], boxes: [prop, cmd, dec, auto, ev, done, exec, rule, sug],
     arrows: [
       rel(prop, "r", cmd, "l", ["one", "zeroOrMany"], "acted on by", { labelAt: [307, 100] }),
-      rel(cmd, "r", dec, "l", ["one", "one"], "results in", { labelAt: [652, 100] }),
+      rel(cmd, "r", dec, "l", ["one", "zeroOrOne"], "if done", { labelAt: [652, 100] }),
       rel(dec, "b", done, "t", ["one", "one"], "completion", { labelAt: [833, 205], anchor: "start" }),
       rel(dec, "b", ev, "t", ["one", "zeroOrOne"], "if explicit owner", { fa: 0.1, fb: 0.9, labelAt: [640, 186] }),
       rel(auto, "r", cmd, "b", ["one", "zeroOrMany"], "authorizes routine", { fb: 0.1, labelAt: [290, 214] }),
@@ -237,7 +241,7 @@ const governance = (() => {
       rel(sug, "l", rule, "r", ["one", "zeroOrOne"], "owner approves", { labelAt: [652, 414] }),
       rel(rule, "l", exec, "r", ["one", "zeroOrMany"], "plans (shadow)", { labelAt: [307, 414] }),
     ],
-    notes: [{ x: 40, y: 500, text: "Automatic outcomes and delegated authority are never evidence; authorization to act never establishes a fact.", anchor: "start" }],
+    notes: [{ x: 40, y: 500, text: "Automatic outcomes and delegated authority are never evidence; authorization to act never establishes a fact.", anchor: "start" }, { x: 40, y: 518, text: "A failed, abandoned or held command has no decision; a retry is a new command; an undo is a new decision.", anchor: "start" }],
   };
 })();
 
@@ -246,7 +250,7 @@ const dynamo = (() => {
   const b = (col, row, label, lines, status, h = 96) => ({ id: label, x: [40, 350, 660][col], y: [90, 230, 370][row], w: 260, h, label, lines, status });
   return {
     id: "data-dynamodb", width: W, height: 560, title: "Reference implementation on Amazon DynamoDB",
-    desc: "How the layers are stored in the reference implementation, at a high level. Records live in an owner-partitioned table of versioned items, with conditional writes and deletion markers. Proposals live in an Inbox table with an index by status. Decisions, evidence, rules and execution live in a retained journal table. The experimental graph lives in its own table of entity and relationship versions, with indexes over every version for outgoing links, incoming links and entities by type; its data keys are in a separate table that is never included in long-term exports. Files and images are in object storage, reached through short-lived signed links. Home telemetry is in a time-series table whose readings expire. Every table has point-in-time recovery, and weekly exports are checked against a manifest of hashes.",
+    desc: "How the layers are stored in the reference implementation, at a high level. Records live in an owner-partitioned table of versioned items, with conditional writes and deletion markers. Proposals live in an Inbox table with an index by status. Decisions, evidence, rules and execution live in a retained journal table. The experimental graph lives in its own table of entity and relationship versions, with indexes over every version for outgoing links, incoming links and entities by type; its data keys are in a separate table that is never included in long-term exports. Files and images are in object storage, reached through short-lived signed links. Home telemetry is in a time-series table whose readings expire. Every table has point-in-time recovery, and weekly exports are checked against a manifest of hashes. Backups can still contain records deleted after they were taken; only the experimental graph's sealed content is designed to stay unreadable after erasure, and that is tested on synthetic data only.",
     groups: [{ x: 20, y: 50, w: 920, h: 450, label: "In the owner's own AWS account" }],
     boxes: [
       b(0, 0, "Record table", ["owner-partitioned, versioned;", "conditional writes;", "deletion markers"], "implemented"),
@@ -256,7 +260,7 @@ const dynamo = (() => {
       b(1, 1, "Key table", ["one data key per record;", "never in long-term exports"], "experimental"),
       b(2, 1, "Object storage", ["files and images;", "short-lived signed links"], "implemented"),
       b(0, 2, "Time-series table", ["home telemetry; readings expire"], "implemented"),
-      b(1, 2, "Backups", ["point-in-time recovery;", "weekly, hash-checked exports"], "implemented"),
+      b(1, 2, "Backups", ["point-in-time recovery; weekly,", "hash-checked exports; they may", "hold records deleted since"], "implemented"),
     ],
     arrows: [
       { from: [610, 138], to: [660, 138], label: "decided", labelAt: [635, 128] },

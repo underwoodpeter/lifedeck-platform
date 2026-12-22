@@ -23,7 +23,9 @@ Every entity and relationship is marked *implemented*, *deployed* (source not ye
 
 Decisions change records and, in the experimental graph, subjects. Records referring to subjects by a stable id, instead of by text, is planned.
 
-**The principle behind it:** one authoritative source for every entity and fact. Views, caches and indexes are rebuilt from their source and are never written to on their own.
+**Target invariants:** one authoritative source for every entity and fact, and projections (views, caches, indexes) that are rebuilt from their source and never written to on their own.
+
+**What this does not claim:** these invariants are not yet met everywhere. Passports, payment cards and personal items each have more than one writable copy today; making one of them authoritative, and the others read-only projections, is planned.
 
 ## How to read the models
 
@@ -49,7 +51,7 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 - **Identity documents:** a person (a traveller or household member) holds zero or more identity documents, so several passports, driving licences, trusted-traveller cards and vaccination records are possible. Each document belongs to exactly one person.
 - **Visas:** a person is granted zero or more visas or entry permissions, each belonging to one person.
 - **Citizenships:** a person can hold several, each a country with dates. Citizenship as its own entity is planned; today a passport implies it.
-- **Households:** persons belong to households, which record who decides for whom. Households are experimental.
+- **Households:** persons belong to households, which are experimental. Membership never implies authority: who may decide for whom is a separate, explicit relationship.
 - **Planned:** linking a visa to the passport it was issued against.
 
 **What this does not claim:** today a passport can be recorded twice, inside the person and as a document. Making the document the one authoritative record is planned.
@@ -61,7 +63,7 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026) for travel events and port calls; reservations from the owner's deployment (December 2026, source not yet public). Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/data-travel.svg) · [dark](/architecture/diagrams/data-travel.dark.svg).*
 
 **Text description.**
-- **Travel events:** a travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes one port call per day.
+- **Travel events:** a travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes zero or more port calls. In the target model a port call is one port visit: sea days have none, and a day can have several. Today's implementation generates one entry per itinerary day, a constraint of the implementation, not of the model.
 - **Reservations:** a travel event has zero or more reservations, the commercial bookings. Each has one or more travellers and one or more units (a cabin, room or seat) assigned to them, so a cruise can carry several reservations and several cabins. Reservations are linked to their deposit and final-payment bills.
   - **Status:** deployed in the owner's instance for cruises, with source not yet public. Other kinds are planned.
 - **Planned:**
@@ -76,7 +78,7 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 
 **Text description.**
 - **Accounts:** a funding account (a checking account or credit line) has one or more holders, so joint accounts are possible. Account holding is recorded in the experimental graph.
-- **Instruments:** a person is the cardholder or authorized user of zero or more payment instruments (cards and bank accounts). Virtual cards are linked to the card they belong to. Each instrument draws on exactly one funding account, and several cardholders can share one account.
+- **Instruments:** a person is the cardholder or authorized user of zero or more payment instruments (cards and bank accounts). Virtual cards are linked to the card they belong to. Each instrument draws on exactly one funding account. An account has zero or more instruments, so several cardholders can share one account, and an account can have none. A card has exactly one cardholder; a bank account used to pay is held by the account's holders.
 - **Bills and payments:** a bill is the obligation, kept apart from the payments made against it. A bill is settled by zero or more payments. Each payment is made with zero or one instrument (cash has none) and paid to zero or one merchant (merchants are experimental). Payments are never matched to bills by amount alone.
 - **Subscriptions:** reconciled with their receipts and charged to an instrument.
 - **Planned:**

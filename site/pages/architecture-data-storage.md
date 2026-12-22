@@ -25,19 +25,20 @@ The conceptual and domain models are on [the data model](/architecture/data/mode
 - **Aliases:** legacy ids and identifiers resolve to one entity at a time.
 - **Relationships:** a relationship is typed, directed and dated, joins two entities, and is versioned like an entity. Another endpoint is another relationship.
 - **Observations:** dated facts about an entity.
-- **Erasure:** an erasure destroys the data keys of what it removes and is written to an append-only ledger, so a restored backup can't bring the content back.
+- **Erasure:** an erasure destroys the data keys of what it removes and is written to an append-only ledger. The design requires that a restored backup can't bring the content back.
 
 **What this does not claim:** these are experimental requirements, tested on synthetic data, not guarantees for the owner's records, which the graph doesn't hold yet.
 
 ## Governance, authority and evidence
 
-![Governance, authority and evidence: a proposal is acted on by commands, each resulting in one decision with its actor and authority and one permanent completion; automatic kinds switched on by the owner authorize routine decisions; only explicit owner decisions become evidence, which supports rule suggestions; approved rules plan execution in shadow only.](/architecture/diagrams/data-governance.svg)
+![Governance, authority and evidence: a proposal is acted on by commands; a command that is done results in one decision with its actor and authority and one permanent completion, while failed, abandoned or held commands have none; automatic kinds switched on by the owner authorize routine decisions; only explicit owner decisions become evidence, which supports rule suggestions; approved rules plan execution in shadow only.](/architecture/diagrams/data-governance.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): the decision journal, automatic handling, the Evidence Firewall, rules and governed execution in shadow. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/data-governance.svg) · [dark](/architecture/diagrams/data-governance.dark.svg).*
 
 **Text description.**
 - **Proposals and commands:** a proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock.
-- **Decisions:** each command results in exactly one decision, which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record, whose content can be erased.
+- **Commands:** a command runs at most once and ends done, failed, abandoned or held for review. Trying again is a new command.
+- **Decisions:** only a command that is done results in a decision (zero or one per command), which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record, deleted with the decision under owner erasure. An undo is a new decision that supersedes the earlier one.
 - **Automatic kinds:** switched on by the owner, they authorize routine automatic decisions.
 - **Evidence:** a decision becomes evidence only if it is an explicit owner decision. Automatic outcomes and delegated authority never do.
 - **Rules:** evidence supports rule suggestions after repeated decisions. A suggestion becomes a versioned, reversible rule only when the owner approves it.
@@ -63,7 +64,7 @@ Authorization to act never establishes that something is true. See [the Evidence
 - **The experimental graph:** its own table of entity and relationship versions, with indexes over every version for outgoing links, incoming links and entities by type. Its data keys are in a separate table that is never included in long-term exports.
 - **Files and images:** object storage, reached through short-lived signed links.
 - **Home telemetry:** a time-series table whose readings expire.
-- **Backups:** every table has point-in-time recovery, and weekly exports are checked against a manifest of hashes.
+- **Backups:** every table has point-in-time recovery, and weekly exports are checked against a manifest of hashes. Backups can still contain records deleted after they were taken. Only the experimental graph's sealed content is designed to stay unreadable after erasure, and that is tested on synthetic data only.
 
 **What this does not claim:**
 - This is one implementation of the logical model, not the model itself. Another implementation could store the same layers differently.
