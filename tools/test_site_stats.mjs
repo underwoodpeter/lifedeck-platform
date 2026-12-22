@@ -206,3 +206,23 @@ test("the checker refuses weakened templates", () => {
   assert.ok(mutate(R => { delete list(R).Condition; }).some(p => /beyond daily/.test(p)), "listing the counts bucket is limited to daily/");
   assert.ok(FORBIDDEN_FIELDS.includes("cs(Referer)"));
 });
+
+test("the owner's marked verification traffic is never a visit; real browsers and lookalikes are unchanged", () => {
+  const MARKED = `${CHROME}%20LifeDeckVerification/1`;
+  assert.equal(A.botClass(decodeURIComponent(MARKED), "/"), "verification");
+  assert.equal(A.botClass(decodeURIComponent(CHROME), "/"), "human");
+  assert.equal(A.botClass(decodeURIComponent(`${CHROME}%20LifeDeckVerification`), "/"), "human", "the token needs its version");
+  const s = A.aggregate(WEBSITE, "2026-12-22", [rec(), rec({ "cs(User-Agent)": MARKED }), rec({ "cs-uri-stem": "/faq/", "cs(User-Agent)": MARKED })]);
+  assert.equal(s.pageViews, 1, "only the unmarked browser's page view counts");
+  assert.equal(s.requests, 3, "marked requests are still requests");
+  assert.equal(s.bots.verification, 2);
+  assert.deepEqual(s.pages, { "/": 1 });
+  assert.equal(JSON.stringify(s).includes("LifeDeckVerification"), false, "the browser identification itself is never stored");
+});
+
+test("verify reads every record's field names without an early-closing pipe", () => {
+  const sh = fs.readFileSync(path.join(REPO, "tools/deploy-site-stats.sh"), "utf8");
+  const line = sh.split("\n").find(l => l.includes("GOT=$("));
+  assert.ok(line && !/\|\s*head\b/.test(line), "no head in the field check (pipefail broke it on large objects)");
+  assert.match(line, /jq -c -s 'map\(keys\) \| unique/);
+});

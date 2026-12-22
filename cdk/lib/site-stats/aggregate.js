@@ -30,7 +30,13 @@ const FORMAT = "lifedeck.site-stats.daily/2";
 const FINALIZE_HOUR = 22;
 
 // ── Classification ──────────────────────────────────────────────────────────
+// The owner's own verification tools (site/acceptance.mjs, live checks) add this token to their
+// browser identification, so their requests are never counted as visits. It identifies the tool,
+// not a person: nothing about real visitors changes, and a token anyone can send can only lower
+// counts, never raise them.
+const VERIFICATION_MARK = /\bLifeDeckVerification\/\d/;
 const BOTS = [
+  ["verification", VERIFICATION_MARK],
   ["monitoring", /uptimerobot|pingdom|statuscake|site24x7|better ?uptime|uptime-kuma|hetrixtools|freshping/i],
   ["ai-crawler", /gptbot|openai\.com|oai-searchbot|claudebot|claude-user|claude-searchbot|anthropic-ai|ccbot|perplexitybot|perplexity-user|bytespider|amazonbot|google-extended|applebot-extended|meta-externalagent|meta-externalfetcher|cohere-ai|diffbot|youbot|timpibot|ai2bot|omgili/i],
   ["search-crawler", /googlebot|google-inspectiontool|bingbot|duckduckbot|yandex(bot|images)|baiduspider|applebot|sogou|seznambot|qwantbot|petalbot|mojeekbot/i],
@@ -85,7 +91,7 @@ function aggregate(site, day, records) {
       pageViews: "GET requests for one of the site's pages answered 200 or 304, from browsers not classified as bots",
       downloads: "GET requests for a listed download answered 200, or 206 starting at byte 0 (download starts, not completions)",
       countries: "page views by the country CloudFront derives from the connection (approximate); the network address itself is not logged",
-      bots: "requests by class, from the browser identification and the path; estimates",
+      bots: "requests by class, from the browser identification and the path; estimates. \"verification\" is the site owner's own marked test traffic, never counted as page views",
       notFound: "requests answered 404, as scanner probes or other; no path is stored",
     } };
 }

@@ -58,7 +58,10 @@ case "$CMD" in
       DID=$(aws logs describe-delivery-sources --region $REGION --query "deliverySources[?name=='lifedeck-$s-stats'].resourceArns[0]" --output text | sed 's|.*/||')
       KEY=$(aws s3api list-objects-v2 --bucket "lifedeck-site-logs-$ACCT" --query "sort_by(Contents[?contains(Key, '$DID/')] || \`[]\`, &LastModified)[-1].Key" --output text)
       if [ -z "$KEY" ] || [ "$KEY" = None ]; then echo "$s: no raw object yet"; continue; fi
-      GOT=$(aws s3 cp "s3://lifedeck-site-logs-$ACCT/$KEY" - | gunzip -f | head -1 | jq -c 'keys')
+      # The whole object to a private temporary file, then the set of field names over EVERY record
+      # (no early-closing pipe, so pipefail can't fail on a large object; values never printed).
+      TMP=$(mktemp); aws s3 cp "s3://lifedeck-site-logs-$ACCT/$KEY" "$TMP" --only-show-errors
+      GOT=$(gunzip -cf "$TMP" | jq -c -s 'map(keys) | unique | if length == 1 then .[0] else . end'); rm -f "$TMP"
       [ "$GOT" = "$WANT" ] && echo "$s: received fields are exactly the approved list" || { echo "$s: UNEXPECTED fields: $GOT" >&2; FAIL=1; }
     done
     echo "daily counts:"; aws s3 ls "s3://lifedeck-site-stats-$ACCT/daily/" --recursive | tail -6
