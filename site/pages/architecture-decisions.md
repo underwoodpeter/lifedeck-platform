@@ -37,7 +37,7 @@ Each decision below records the choice, the alternatives considered, why the cho
 
 ## DD-02: Managed, serverless services
 
-- **Decision:** the instance is built from managed services: content delivery, an API gateway with token checks, functions, a key-value database, object storage and an in-account AI service.
+- **Decision:** the instance is built from managed services: content delivery, an API gateway with token checks, functions, a key-value database, object storage and AI models through Amazon Bedrock.
 - **Alternatives:**
   - servers or containers the owner maintains;
   - a self-hosted stack on home hardware.
@@ -95,11 +95,11 @@ Each decision below records the choice, the alternatives considered, why the cho
 
 ## DD-07: Model independence
 
-- **Decision:** every AI task goes through one model layer on a model-neutral API inside the owner's account. The owner chooses the model per task. A shadow model and frozen evaluation datasets compare models before a change. Protected values are masked before any model sees them, and answers are parsed as data, never followed as instructions.
+- **Decision:** every AI task goes through one model layer on Amazon Bedrock's model-neutral API, called through the owner's own AWS account. The owner chooses the model per task. A shadow model and frozen evaluation datasets compare models before a change. Protected values in the text are masked before it is sent, images and PDFs go only with the owner's authorization, and answers are parsed as data, never followed as instructions.
 - **Alternatives:** calling one vendor's API directly from each feature.
 - **Why:**
   - models change quickly, and no single model should be load-bearing;
-  - in-account calls keep data inside the owner's account;
+  - requests go to Amazon Bedrock under the owner's own AWS account and its permissions, not to a separate AI provider;
   - evaluation makes a switch a measured decision.
 - **Trade-offs:**
   - the lowest common denominator across models;
@@ -148,14 +148,14 @@ Each decision below records the choice, the alternatives considered, why the cho
 
 ## DD-11: Erasure that stays erased
 
-- **Decision:** in the knowledge graph, each record's content is sealed under its own key. Erasure destroys the key and is recorded in an append-only ledger, so no backup restored later can bring the content back. Two independent recovery keys, each able to recover alone, are held outside the account.
+- **Decision:** in the knowledge graph, each record's content is sealed under its own key. Erasure destroys the key and is recorded in an append-only ledger. The requirement is that no backup restored later can bring the content back. Two independent recovery keys, each able to recover alone, are held outside the account.
 - **Alternatives:** deleting rows and relying on backups expiring.
 - **Why:** a right to erasure that a restore can undo isn't a right. Recovery and erasure have to be designed together.
 - **Trade-offs:**
   - key management;
   - recovery drills;
   - the owner holds recovery keys offline.
-- **Status:** experimental. The knowledge graph holds synthetic data only.
+- **Status:** experimental. The requirement is tested on synthetic data; the knowledge graph doesn't hold the owner's records, so it isn't yet a guarantee for them.
 
 ## DD-12: Companions with their own boundaries
 

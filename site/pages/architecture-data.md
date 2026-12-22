@@ -28,16 +28,16 @@ The app keeps the revision it last saw and sends it back. A refusal is kept as a
 
 ## Backups, recovery and erasure
 
-![Backups, recovery and erasure: weekly exports with manifest checks and a staleness alarm, point-in-time recovery, and in the experimental knowledge graph, sealed content with a key per record, erasure by key destruction recorded in an append-only ledger, restores that never resurrect erased content, and two independent recovery keys.](/architecture/diagrams/recovery.svg)
+![Backups, recovery and erasure: weekly exports with manifest checks and a staleness alarm, point-in-time recovery, and in the experimental knowledge graph, sealed content with a key per record, erasure by key destruction recorded in an append-only ledger, restores designed never to resurrect erased content, and two independent recovery keys; all experimental, on synthetic data.](/architecture/diagrams/recovery.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): backups, the knowledge-graph foundation, erasure and recovery keys. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/recovery.svg) · [dark](/architecture/diagrams/recovery.dark.svg).*
 
 **Text description.** Tables are exported to long-term storage weekly. Each export is checked against a manifest of hashes, and an alarm fires if backups go stale. Tables also keep point-in-time recovery.
 
-In the experimental knowledge graph, each record's content is sealed under its own data key, and those keys are wrapped by a cloud-managed key. Erasing a record destroys its key and is written to an append-only erasure ledger, so a backup restored later can't bring the content back.
+In the experimental knowledge graph, each record's content is sealed under its own data key, and those keys are wrapped by a cloud-managed key. Erasing a record destroys its key and is written to an append-only erasure ledger. The design requires that a backup restored later can't bring the content back.
 
 Two independent recovery keys, each able to recover alone, are held outside the cloud account, and a recovery check verifies them. The graph currently holds synthetic data only.
 
-**What this does not claim:** the knowledge graph doesn't yet hold the owner's records. Its sealing, erasure and recovery have been exercised in drills on synthetic data.
+**What this does not claim:** these are architectural requirements, not yet guarantees for the owner's data. The knowledge graph doesn't hold the owner's records. Its sealing, erasure and recovery are tested and have been exercised in drills on synthetic data only. The main tables' backups don't use per-record keys.
 
 **Why it looks like this:** [erasure that stays erased](/architecture/decisions/#dd-11-erasure-that-stays-erased).
