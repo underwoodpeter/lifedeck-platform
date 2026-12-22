@@ -37,7 +37,11 @@ The conceptual and domain models are on [the data model](/architecture/data/mode
 
 **Text description.**
 - **Proposals and commands:** a proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock.
-- **Commands:** a command runs at most once and ends done, failed, abandoned or held for review. Trying again is a new command.
+- **Commands:** a command is claimed once under its id, by a write-ahead record, and runs under the item's lock, which expires so a stuck lock can be recovered. It ends done, failed, abandoned or held for review.
+- **Execution guarantee:** at most once, not exactly once.
+  - **Retries:** retrying with the same id never runs the command again; it returns the recorded result. A retry after a failure is a new command.
+  - **No duplicate commits:** a command's decision and completion are committed together and conditionally, so one command never commits more than one decision.
+  - **Interruptions:** a command interrupted by a timeout or crash is settled later without rerunning anything. Work found finished is recorded as done (recovered), untouched work as abandoned, and partial work is held for the owner's review, never silently repeated.
 - **Decisions:** only a command that is done results in a decision (zero or one per command), which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record, deleted with the decision under owner erasure. An undo is a new decision that supersedes the earlier one.
 - **Automatic kinds:** switched on by the owner, they authorize routine automatic decisions.
 - **Evidence:** a decision becomes evidence only if it is an explicit owner decision. Automatic outcomes and delegated authority never do.

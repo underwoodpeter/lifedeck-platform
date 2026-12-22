@@ -219,7 +219,7 @@ const graph = (() => {
 // ── Governance, authority and evidence ─────────────────────────────────────
 const governance = (() => {
   const prop = box("prop", 0, 0, "Proposal", ["an Inbox item"], "implemented");
-  const cmd = box("cmd", 1, 0, "Command", ["runs at most once; done, failed,", "abandoned or held for review"], "implemented", { h: 90 });
+  const cmd = box("cmd", 1, 0, "Command", ["at most once per id; done,", "failed, abandoned or held"], "implemented", { h: 90 });
   const dec = box("dec", 2, 0, "Decision", ["actor and authority"], "implemented");
   const auto = box("auto", 0, 1, "Automatic kind", ["switched on by the owner"], "implemented");
   const ev = box("ev", 1, 1, "Evidence", ["explicit owner", "decisions only"], "implemented", { h: 90 });
@@ -228,8 +228,8 @@ const governance = (() => {
   const rule = box("rule", 1, 2, "Rule version", ["owner-approved, reversible"], "implemented");
   const sug = box("sug", 2, 2, "Rule suggestion", ["after repeated decisions"], "implemented");
   return {
-    id: "data-governance", width: W, height: 560, title: "Governance, authority and evidence",
-    desc: "A proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock. A command runs at most once and ends done, failed, abandoned or held for review; trying again is a new command. Only a command that is done results in a decision (zero or one per command), which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record, deleted with the decision under owner erasure. An undo is a new decision that supersedes the earlier one. Automatic kinds, switched on by the owner, authorize routine automatic decisions. A decision becomes evidence only if it is an explicit owner decision; automatic outcomes and delegated authority never do. Evidence supports rule suggestions after repeated decisions; a suggestion becomes a versioned, reversible rule only when the owner approves it. Execution plans for rules run in shadow only: they record what they would do and execute nothing.",
+    id: "data-governance", width: W, height: 580, title: "Governance, authority and evidence",
+    desc: "A proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock. A command is claimed once under its id, by a write-ahead record, and runs under the item's lock, which expires so a stuck lock can be recovered. Execution is at most once, not exactly once: retrying with the same id never runs the command again but returns its recorded result, and a retry after a failure is a new command. A command's decision and completion are committed together and conditionally, so one command never commits more than one decision. A command interrupted by a timeout or crash is settled later without rerunning anything: work found finished is recorded as done (recovered), untouched work as abandoned, and partial work is held for the owner's review, never silently repeated. Only a command that is done results in a decision (zero or one per command), which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record, deleted with the decision under owner erasure. An undo is a new decision that supersedes the earlier one. Automatic kinds, switched on by the owner, authorize routine automatic decisions. A decision becomes evidence only if it is an explicit owner decision; automatic outcomes and delegated authority never do. Evidence supports rule suggestions after repeated decisions; a suggestion becomes a versioned, reversible rule only when the owner approves it. Execution plans for rules run in shadow only: they record what they would do and execute nothing.",
     groups: [], boxes: [prop, cmd, dec, auto, ev, done, exec, rule, sug],
     arrows: [
       rel(prop, "r", cmd, "l", ["one", "zeroOrMany"], "acted on by", { labelAt: [307, 100] }),
@@ -241,7 +241,8 @@ const governance = (() => {
       rel(sug, "l", rule, "r", ["one", "zeroOrOne"], "owner approves", { labelAt: [652, 414] }),
       rel(rule, "l", exec, "r", ["one", "zeroOrMany"], "plans (shadow)", { labelAt: [307, 414] }),
     ],
-    notes: [{ x: 40, y: 500, text: "Automatic outcomes and delegated authority are never evidence; authorization to act never establishes a fact.", anchor: "start" }, { x: 40, y: 518, text: "A failed, abandoned or held command has no decision; a retry is a new command; an undo is a new decision.", anchor: "start" }],
+    notes: [{ x: 40, y: 500, text: "Automatic outcomes and delegated authority are never evidence; authorization to act never establishes a fact.", anchor: "start" }, { x: 40, y: 518, text: "At most once per command id: a retry with the same id returns the recorded result and never reruns; one command never commits two decisions.", anchor: "start" },
+      { x: 40, y: 536, text: "Interrupted (timeout, crash): settled later without rerunning, as done, abandoned, or held for review when partial. A failed command has no decision.", anchor: "start" }],
   };
 })();
 
