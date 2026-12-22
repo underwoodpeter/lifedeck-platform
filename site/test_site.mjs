@@ -76,8 +76,9 @@ test("the security page states the release it describes and its known limitation
   assert.match(s, /calendar subscription URL/);
   assert.match(s, /No cookies, no tracking scripts, no third parties/);
   // The visit statistics are described as collected (docs/PUBLIC_SITES.md → Statistics): what is and isn't recorded, and for how long.
-  assert.match(s, /network address, query strings and cookies are never recorded/);
-  assert.match(s, /deleted after three days/);
+  assert.match(s, /network address, your network operator, the page you came from, query strings and cookies are never recorded/);
+  assert.match(s, /lifecycle rule removes these records three days after they are written/);
+  assert.doesNotMatch(s, /deleted after three days|deleted within|immediately deleted/, "no promise of an exact deletion time");
   assert.doesNotMatch(s, /keeps no access logs/);
   // Private vulnerability reporting is enabled on the repository (2026-12-20); the page sends reports there, never to a public issue.
   assert.match(s, /github\.com\/underwoodpeter\/lifedeck-platform\/security\/advisories\/new/);

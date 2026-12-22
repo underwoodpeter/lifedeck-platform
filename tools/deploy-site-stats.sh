@@ -52,7 +52,17 @@ case "$CMD" in
     aws s3api get-bucket-lifecycle-configuration --bucket "lifedeck-site-logs-$ACCT" --query 'Rules[].{id:ID,days:Expiration.Days}' --output json
     aws s3api get-bucket-versioning --bucket "lifedeck-site-logs-$ACCT" --output json
     echo "raw objects (count, newest):"; aws s3api list-objects-v2 --bucket "lifedeck-site-logs-$ACCT" --query '[length(Contents || `[]`), max_by(Contents || `[]`, &LastModified).LastModified]' --output json
-    echo "daily counts:"; aws s3 ls "s3://lifedeck-site-stats-$ACCT/daily/" --recursive | tail -6;;
+    # The fields actually received: the newest raw object of each site, field NAMES only (no values printed).
+    WANT='["c-country","cs(User-Agent)","cs-method","cs-uri-stem","date","sc-bytes","sc-content-type","sc-range-start","sc-status","time","x-host-header"]'
+    for s in website competition-demo; do
+      DID=$(aws logs describe-delivery-sources --region $REGION --query "deliverySources[?name=='lifedeck-$s-stats'].resourceArns[0]" --output text | sed 's|.*/||')
+      KEY=$(aws s3api list-objects-v2 --bucket "lifedeck-site-logs-$ACCT" --query "sort_by(Contents[?contains(Key, '$DID/')] || \`[]\`, &LastModified)[-1].Key" --output text)
+      if [ -z "$KEY" ] || [ "$KEY" = None ]; then echo "$s: no raw object yet"; continue; fi
+      GOT=$(aws s3 cp "s3://lifedeck-site-logs-$ACCT/$KEY" - | gunzip -f | head -1 | jq -c 'keys')
+      [ "$GOT" = "$WANT" ] && echo "$s: received fields are exactly the approved list" || { echo "$s: UNEXPECTED fields: $GOT" >&2; FAIL=1; }
+    done
+    echo "daily counts:"; aws s3 ls "s3://lifedeck-site-stats-$ACCT/daily/" --recursive | tail -6
+    [ -z "${FAIL:-}" ] || { echo "verify failed: run 'disable' and investigate" >&2; exit 1; };;
   disable)
     for s in website competition-demo; do
       for id in $(aws logs describe-deliveries --region $REGION --query "deliveries[?deliverySourceName=='lifedeck-$s-stats'].id" --output text); do
