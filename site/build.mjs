@@ -114,19 +114,19 @@ function resourcesDirectory() {
   }).join("\n\n");
 }
 
-const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/architecture/", "Architecture"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"], ["/faq/", "FAQ"]];
+const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/architecture/", "Architecture"], ["/ai-best-practices/", "AI Best Practices"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"], ["/faq/", "FAQ"]];
 // Authorship: every page names its author (an article's own "author", otherwise the site's) and
 // carries the site's copyright. Names only: no contact details are ever published.
 if (!SITE.author?.name || !SITE.copyright?.year || !SITE.copyright?.holder) throw new Error('site.json: "author" and "copyright" are required');
 const COPYRIGHT = `© ${SITE.copyright.year} ${SITE.copyright.holder}`;
-function page({ title, description, path: p, author }, html) {
+function page({ title, htmlTitle, description, path: p, author }, html) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === p || (href !== "/" && p.startsWith(href)) ? ' aria-current="page"' : ""}>${label}</a>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(p === "/" ? `${SITE.name}: ${SITE.tagline}` : `${title} · ${SITE.name}`)}</title>
+<title>${esc(htmlTitle || (p === "/" ? `${SITE.name}: ${SITE.tagline}` : `${title} · ${SITE.name}`))}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="referrer" content="no-referrer">
 <meta name="author" content="${esc(author || SITE.author.name)}">
