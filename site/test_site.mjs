@@ -315,3 +315,14 @@ test("AI Best Practices: a top-level page, independent of the implementation, wi
   assert.match(html, /Peter Underwood — Founder and Architect of LifeDeck/);
   assert.match(page("architecture/index.html"), /<title>Architecture and design · LifeDeck<\/title>/, "other pages keep the site's title format");
 });
+
+test("Human Authorization of AI Agents: under AI Best Practices, its title, statement, four responsibilities, honest status and attribution", () => {
+  const html = page("ai-best-practices/human-authorization/index.html");
+  assert.match(html, /<title>Human Authorization of AI Agents — LifeDeck<\/title>/);
+  assert.match(html, /<a href="\/ai-best-practices\/" aria-current="page">AI Best Practices<\/a>/, "its section is current in the navigation");
+  assert.match(html, /<blockquote><p>An AI agent may determine what needs to be done\. The authority to permit it remains with the rightful decision-maker\.<\/p><\/blockquote>/);
+  for (const r of ["Intelligence:", "Authorization:", "Execution:", "Accountability:"]) assert.ok(html.includes(`<strong>${r}</strong>`), r);
+  assert.match(html, /human approval provides workflow consent and visibility rather than an independently enforced security boundary/, "the implementation's limit is stated");
+  assert.match(html, /Peter Underwood — Founder and Architect of LifeDeck/);
+  assert.match(page("ai-best-practices/index.html"), /<a href="\/ai-best-practices\/human-authorization\/">Human Authorization of AI Agents<\/a>/, "linked from principle 2");
+});

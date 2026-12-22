@@ -31,6 +31,8 @@ An AI system's ability to understand a situation does not automatically grant it
 
 Access to information, the ability to make recommendations and the authority to execute actions are distinct capabilities. Each should be governed independently.
 
+In depth: [Human Authorization of AI Agents](/ai-best-practices/human-authorization/), an architectural pattern for separating intelligence from authority.
+
 ## 3. Maintain AI provider independence
 
 AI models will evolve. Providers will change their capabilities, pricing, policies and availability.
