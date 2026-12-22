@@ -30,7 +30,40 @@ test("renderer escapes HTML and renders only safe links", () => {
 test("the pages, the first showcase and the 404 page are built", () => {
   for (const p of ["index.html", "principles/index.html", "security/index.html", "articles/index.html", "showcases/index.html", "showcases/openclaw/index.html", "projects/index.html", "projects/lifedeck-admin/index.html", "404.html", "style.css", "favicon.svg", "build-info.json"])
     assert.ok(fs.existsSync(path.join(DIST, p)), p);
-  assert.ok(!fs.existsSync(path.join(DIST, "architecture")), "architecture is deferred");
+});
+
+// Architecture and design (owner request, 22 Dec 2026): pages, diagrams in light and dark, statuses, and
+// for every diagram its source and review date and a text description. Nothing planned is a protection.
+test("architecture: every page and diagram, both colour schemes, captions with source and review date, text descriptions", async () => {
+  const { diagrams } = await import("./architecture/diagrams.mjs");
+  assert.equal(diagrams.length, 8, "eight diagrams");
+  for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery", "architecture/decisions"])
+    assert.ok(fs.existsSync(path.join(DIST, p, "index.html")), p);
+  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery"].map(p => page(`${p}/index.html`)).join("\n");
+  for (const d of diagrams) {
+    for (const v of [`${d.id}.svg`, `${d.id}.dark.svg`]) {
+      const svg = read(path.join(DIST, "architecture/diagrams", v));
+      assert.ok(!/<script|<style|style=|on\w+=|<foreignObject|href="http/i.test(svg), `${v} is inert`);
+      assert.match(svg, /<title id="t">[^<]+<\/title>/); assert.match(svg, /<desc id="d">[^<]{200,}<\/desc>/, `${v} has a long description`);
+      assert.match(svg, /role="img"/);
+    }
+    // Shown once, as a <picture> with the dark variant, alt text, then a caption and a text description.
+    const at = pages.indexOf(`<source media="(prefers-color-scheme: dark)" srcset="/architecture/diagrams/${d.id}.dark.svg">`);
+    assert.ok(at > 0, `${d.id} is shown with its dark variant`);
+    const after = pages.slice(at, at + 6000);
+    assert.match(after, /<img src="\/architecture\/diagrams\/[a-z-]+\.svg" alt="[^"]{60,}"/, `${d.id} has alt text`);
+    assert.match(after, /Source: .*`?<code>[0-9a-f]{7}<\/code>`?.*Checked against source: \d{1,2} \w+ 2026/, `${d.id} names its source commit and review date`);
+    assert.match(after, /<strong>Text description\.<\/strong>/, `${d.id} has a text description`);
+  }
+  // Statuses are explained, and pages say what they don't claim.
+  const overview = page("architecture/index.html");
+  for (const w of ["Implemented", "Deployed, source not yet public", "Experimental", "Disabled", "Planned"]) assert.ok(overview.includes(`<strong>${w}:</strong>`), w);
+  assert.ok(pages.includes("<strong>What this does not claim:</strong>"));
+  assert.match(page("architecture/decisions/index.html"), /DD-12/);
+  assert.match(page("index.html"), /href="\/architecture\/"/, "in the navigation");
+  // No private infrastructure, ingestion design or exploit-relevant detail.
+  for (const f of files.filter(f => f.includes(`${path.sep}architecture${path.sep}`)))
+    assert.doesNotMatch(read(f), /\bE[A-Z0-9]{12,14}\b|lifedeck-site-|tripdeck|sudo|sudoers|\/Library\/|PersonalAdministrator|Mac mini|WireGuard|192\.168|\.local\b|envelope|ADR-0|THREAT_MODEL|PHASE1/i, path.relative(DIST, f));
 });
 
 test("every internal link resolves to a built page", () => {
@@ -103,7 +136,7 @@ test("no personal or infrastructure details are disclosed", () => {
     [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/, "an email address"], [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/, "a UUID"],
     [/\b(i|sg|vpc|subnet)-[0-9a-f]{8,}\b/, "an EC2 identifier"], [/tripdeck/i, "an internal stack or table name"],
   ];
-  for (const f of files.filter(f => /\.(html|css|txt)$/.test(f)))
+  for (const f of files.filter(f => /\.(html|css|txt|svg)$/.test(f)))
     for (const [re, what] of banned) assert.ok(!re.test(read(f)), `${path.relative(DIST, f)}: ${what}`);
 });
 
