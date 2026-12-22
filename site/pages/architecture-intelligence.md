@@ -1,5 +1,6 @@
 ---
 title: Intelligence
+htmlTitle: Intelligence: decisions, learning and model independence · LifeDeck
 description: How LifeDeck learns and automates under the owner's authority, and how it keeps AI models interchangeable, with inference through the owner's own AWS account.
 path: /architecture/intelligence/
 ---

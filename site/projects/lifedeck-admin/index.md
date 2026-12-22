@@ -1,5 +1,6 @@
 ---
 title: LifeDeck Admin
+htmlTitle: LifeDeck Admin: an iPhone and iPad companion · LifeDeck
 description: An iPhone and iPad app for signing in to MFA-protected AWS sessions on your own Mac while you travel, with Face ID, Secure Enclave keys and Apple Passwords AutoFill.
 version: 1.0.0
 status: released

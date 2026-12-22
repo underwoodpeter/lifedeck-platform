@@ -1,5 +1,6 @@
 ---
 title: Delivery
+htmlTitle: Delivery: from source to production · LifeDeck
 description: From public source to the owner's production: credential-free builds, owner-approved publishing, rollback by storage compatibility, and a public export that keeps private data out.
 path: /architecture/delivery/
 ---

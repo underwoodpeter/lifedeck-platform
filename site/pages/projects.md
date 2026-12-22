@@ -1,6 +1,6 @@
 ---
 title: Projects
-description: Open-source companion projects to LifeDeck, each in its own repository.
+description: Open-source companion projects to LifeDeck, each in its own repository with its own security boundary, including LifeDeck Admin for iPhone and iPad.
 path: /projects/
 ---
 # Projects

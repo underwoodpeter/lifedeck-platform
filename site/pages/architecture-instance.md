@@ -1,5 +1,6 @@
 ---
 title: The instance
+htmlTitle: The instance: runtime and access boundaries · LifeDeck
 description: The runtime of one LifeDeck deployment, in its owner's own AWS account, and its access and privacy boundaries.
 path: /architecture/instance/
 ---

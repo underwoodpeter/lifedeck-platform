@@ -245,3 +245,49 @@ Its role may only:
 - idempotency, late records, an interrupted run, duplicate objects, day boundaries, expiring input and final days;
 - the stack synthesized and checked;
 - the checker refusing weakened templates.
+
+## Search engines and AI crawlers
+
+**What the build generates** (`site/build.mjs`), every page from the pages it actually builds, so a new page is included by being built:
+- **`robots.txt`:** `Allow: /` for every crawler, unchanged, plus the line `Sitemap: https://lifedeckai.org/sitemap.xml`.
+- **`sitemap.xml`:** every public page at its canonical address. That is the trailing-slash form the viewer function redirects to, as in the navigation. There are no `lastmod` dates: an inaccurate date is worse than none.
+- **Each page's head:**
+  - a canonical link to its own address (so `/x/index.html` and `/x/` aren't indexed twice);
+  - Open Graph title, description and URL, and a `twitter:card` summary.
+  - Only the error page carries `noindex`. No response header adds `X-Robots-Tag`.
+- **`llms.txt` (supplementary):** the same pages with their titles and descriptions, in Markdown, following the llmstxt.org *proposal*. It isn't an established standard, and nothing depends on it.
+
+`site/test_site.mjs` checks that:
+- the sitemap equals the built pages exactly;
+- each page's canonical and `og:url` equal its sitemap entry;
+- no page but the error page has `noindex` or `nofollow`;
+- the navigation's links are canonical and in the sitemap;
+- titles are unique and descriptions are 60–300 characters;
+- `llms.txt` lists the same pages and nothing private.
+
+**Structured data:**
+- **Not used:** JSON-LD. It is embedded with a `<script>` element, and this site promises it runs no scripts and is tested for `<script>` anywhere.
+- **Used instead:** Open Graph and the standard meta tags. Adding JSON-LD would need that rule revisited.
+
+**Google Search Console** (once, by the owner; verification of a domain is a DNS change, which needs the owner's approval):
+1. Open https://search.google.com/search-console and choose **Add property**.
+2. Pick one:
+   - **Domain** (`lifedeckai.org`, recommended: it covers `www.` and every path). Verify by adding the TXT record Google shows to the Route 53 hosted zone. **This is an infrastructure change: it needs the owner's approval.**
+   - **URL prefix** (`https://lifedeckai.org/`). Verify with the HTML file Google offers. Adding it to `site/assets/`, with its name in `resources.json`, is a normal website release.
+3. **Sitemaps:** submit `https://lifedeckai.org/sitemap.xml`. Use **URL inspection** on `/` and `/ai-best-practices/` to request indexing.
+4. Expect **Pages → Not indexed** to list `/index.html`-style addresses as *Alternate page with proper canonical tag*. That is intended.
+
+**Bing Webmaster Tools:**
+1. Open https://www.bing.com/webmasters. The quickest way in is **Import from Google Search Console**, which brings the verified site and sitemap. Otherwise:
+   - add the site, and verify with the XML file Bing offers (a website release), or with a CNAME record (a DNS change, needing the owner's approval);
+   - submit `https://lifedeckai.org/sitemap.xml`.
+2. Bing's index also feeds other search and AI tools. IndexNow, which pings engines on each publish, is optional and not set up: it would need a key file and a call made at publish time.
+
+**The demo** (`demo.lifedeckai.org`, the frozen competition build: not changed):
+- **No `robots.txt`:** as a single-page app, it answers `/robots.txt`, like every path, with its page (200, HTML). Crawlers read that as no rules, so everything is allowed.
+- **Soft 404s:** unknown paths also return 200.
+- **Metadata:** it has its own title, description and `og:description`.
+- **Recommended for the next demo version, not the frozen one:**
+  - a real `robots.txt` (allow all, with a one-page sitemap);
+  - a canonical link to `https://demo.lifedeckai.org/`;
+  - a 404 for unknown paths, if the hosting allows it without changing the app.

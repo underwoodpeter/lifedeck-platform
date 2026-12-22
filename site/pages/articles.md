@@ -1,6 +1,6 @@
 ---
 title: Articles
-description: Published writing about LifeDeck.
+description: Writing about LifeDeck and personal intelligence, each piece listed with where it first appeared. Articles appear here as they are published.
 path: /articles/
 ---
 # Articles
