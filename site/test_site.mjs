@@ -36,10 +36,10 @@ test("the pages, the first showcase and the 404 page are built", () => {
 // for every diagram its source and review date and a text description. Nothing planned is a protection.
 test("architecture: every page and diagram, both colour schemes, captions with source and review date, text descriptions", async () => {
   const { diagrams } = await import("./architecture/diagrams.mjs");
-  assert.equal(diagrams.length, 19, "nine architecture diagrams and ten data architecture diagrams");
+  assert.equal(diagrams.length, 20, "nine architecture diagrams, ten data architecture diagrams and one pattern diagram");
   for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "architecture/decisions"])
     assert.ok(fs.existsSync(path.join(DIST, p, "index.html")), p);
-  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall"].map(p => page(`${p}/index.html`)).join("\n");
+  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "ai-best-practices/human-authorization"].map(p => page(`${p}/index.html`)).join("\n");
   for (const d of diagrams) {
     for (const v of [`${d.id}.svg`, `${d.id}.dark.svg`]) {
       const svg = read(path.join(DIST, "architecture/diagrams", v));
@@ -323,6 +323,8 @@ test("Human Authorization of AI Agents: under AI Best Practices, its title, stat
   assert.match(html, /<blockquote><p>An AI agent may determine what needs to be done\. The authority to permit it remains with the rightful decision-maker\.<\/p><\/blockquote>/);
   for (const r of ["Intelligence:", "Authorization:", "Execution:", "Accountability:"]) assert.ok(html.includes(`<strong>${r}</strong>`), r);
   assert.match(html, /human approval provides workflow consent and visibility rather than an independently enforced security boundary/, "the implementation's limit is stated");
+  assert.match(html, /Remote Operations module \(in development; source not yet public\)/);
+  assert.match(html, /srcset="\/architecture\/diagrams\/pattern-human-authorization\.dark\.svg"/);
   assert.match(html, /Peter Underwood — Founder and Architect of LifeDeck/);
   assert.match(page("ai-best-practices/index.html"), /<a href="\/ai-best-practices\/human-authorization\/">Human Authorization of AI Agents<\/a>/, "linked from principle 2");
 });
