@@ -104,13 +104,13 @@ export const diagrams = [
   {
     id: "authority", width: W, height: 600,
     title: "Decisions, learning and automation",
-    desc: "Information from companion sources becomes an Inbox proposal, never a change. A deterministic safety guard keeps anything about safety, security, money or required action in front of the owner. The owner approves, rejects or undoes; each decision runs under a lock and is recorded permanently in the decision journal. Only those explicit owner decisions count as evidence for learning: the Evidence Firewall excludes automatic outcomes and model output. From that evidence a miner proposes rules, which are suggestions until the owner approves them. Governed execution of approved rules runs in shadow only: it records what it would have done and executes nothing. Live execution is planned and needs its own approval.",
+    desc: "Information from companion sources becomes an Inbox proposal; it changes nothing until the owner decides, or until the owner has switched on automatic handling for that kind of routine item (master switch, journaled, undoable, never for safety, security, action-required or financial items, and never evidence). A deterministic safety guard keeps anything about safety, security, money or required action in front of the owner. The owner approves, rejects or undoes; each decision runs under a lock and is recorded permanently in the decision journal. Only those explicit owner decisions count as evidence for learning: the Evidence Firewall excludes automatic outcomes and model output. From that evidence a miner proposes rules, which are suggestions until the owner approves them. Governed execution of approved rules runs in shadow only: it records what it would have done and executes nothing. Live execution is planned and needs its own approval.",
     groups: [],
     boxes: [
       { id: "src", x: 30, y: 60, w: 200, h: 80, label: "Companion sources", lines: ["mail agent, imports"], status: "context" },
-      { id: "prop", x: 270, y: 60, w: 200, h: 80, label: "Inbox proposal", lines: ["never a change by itself"], status: "implemented" },
+      { id: "prop", x: 270, y: 60, w: 200, h: 80, label: "Inbox proposal", lines: ["changes only by the", "owner's authority"], status: "implemented" },
       { id: "guard", x: 510, y: 60, w: 200, h: 80, label: "Safety guard", lines: ["safety, security, money,", "action required: always shown"], status: "implemented" },
-      { id: "owner", x: 750, y: 60, w: 180, h: 80, label: "Owner decides", lines: ["approve, reject, undo"], status: "context" },
+      { id: "owner", x: 750, y: 60, w: 180, h: 80, label: "Owner decides", lines: ["approve, reject, undo;", "or kinds switched on"], status: "context" },
       { id: "journal", x: 690, y: 200, w: 240, h: 90, label: "Decision journal", lines: ["lock per item, retries,", "permanent completion record"], status: "implemented" },
       { id: "firewall", x: 400, y: 200, w: 250, h: 90, label: "Evidence Firewall", lines: ["only explicit owner decisions", "count as evidence"], status: "implemented" },
       { id: "evidence", x: 120, y: 200, w: 240, h: 90, label: "Evidence index", lines: ["derived, rebuildable"], status: "implemented" },
@@ -125,7 +125,7 @@ export const diagrams = [
       { from: [240, 290], to: [240, 340] }, { from: [360, 385], to: [400, 385] },
       { from: [650, 385], to: [690, 385] }, { from: [810, 430], to: [810, 470], dashed: true },
     ],
-    notes: [{ x: 30, y: 520, text: "Model output and automatic outcomes are never evidence and never authority.", anchor: "start" }],
+    notes: [{ x: 30, y: 510, text: "Model output and automatic outcomes are never evidence and never authority.", anchor: "start" }, { x: 30, y: 530, text: "Automatic handling runs only for kinds the owner switched on; it is journaled and undoable.", anchor: "start" }],
   },
   {
     id: "models", width: W, height: 640,

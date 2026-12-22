@@ -40,7 +40,7 @@ Only one of these passes the Evidence Firewall into the evidence that learning u
 - **Learning produces suggestions only.** A suggested rule becomes active only by the owner's decision.
 - **Tests** check each of these: only explicit owner decisions count; undo, independence and decay; automatic decisions only through the automatic path, never from a request body.
 
-**Status:** implemented in the public preview release. Governed execution of approved rules is experimental and runs in shadow only, so nothing acts on the owner's behalf today.
+**Status:** implemented in the public preview release. Governed execution of approved rules is experimental and runs in shadow only. Separately, the owner can switch on automatic handling for specific kinds of routine Inbox items that match their own earlier decisions. A master switch stops it, every action is journaled and can be undone, its outcomes are never evidence, and safety, security, action-required and financial items are never handled automatically.
 
 **Related:**
 - **Design decisions:** [the Evidence Firewall](/architecture/decisions/#dd-05-the-evidence-firewall), [proposals, not actions](/architecture/decisions/#dd-04-proposals-not-actions), [automation earns trust in shadow](/architecture/decisions/#dd-06-automation-earns-trust-in-shadow).

@@ -33,9 +33,10 @@ A system that understands a person's own life, from their own records and their 
 
 ### How does LifeDeck protect personal information?
 
-- **Your account, not a service.** Each instance runs in its owner's own AWS account: data, compute and keys stay there. There is no LifeDeck service, central database or vendor with access.
-- **Minimum necessary disclosure.** Identifiers are masked and secrets removed before text goes to an AI model, and the API shows identifiers only as their last four characters unless you ask.
-- **Integrity and erasure.** Every record change goes through one versioned writer, so nothing is silently lost or overwritten; erasing knowledge-graph content destroys its key, so a backup can't bring it back.
+- **Your account, not a service.** Each instance runs in its owner's own AWS account: data, compute and keys stay there, and AI inference runs on Amazon Bedrock through that account. There is no LifeDeck service, central database or vendor with access.
+- **Minimum necessary disclosure.** Identifiers are masked and secrets removed before text goes to an AI model, and the API shows identifiers only as their last four characters unless you ask. Images and PDFs can't be masked yet, so they go to a model only with your authorization for that request.
+- **Integrity and recovery.** Every record change goes through one versioned writer, so nothing is silently lost or overwritten, and backups are checked and monitored.
+- **Erasure integrity (experimental).** Erasing knowledge-graph content destroys its key, and the design requires that no backup can bring it back. The knowledge graph holds synthetic data only in v0.1.0, so this isn't yet a protection for your records.
 - **No personal data in public code.** Every public release is scanned for personal values and secrets, built and tested on synthetic data alone, and refused on any finding.
 
 **A known limitation of v0.1.0:** a guest you share with can read all of your records. A guest view built from allowlists replaces it in the next release, which is in independent security review. The {{link:security-model|security and privacy model}} describes all of this, with its limitations.
@@ -50,7 +51,7 @@ No. By default, everything extracted from email waits in an Inbox for your decis
 
 ### Is LifeDeck tied to a particular AI model?
 
-No. Every AI call goes through one model-neutral layer (Amazon Bedrock's Converse API). v0.1.0 lists Anthropic's Claude Sonnet and Haiku and Amazon's Nova Pro and Ergo, and any listed model can take any task. You choose the model for each task in settings, and can compare a candidate in shadow, on the same requests, before trusting it. What LifeDeck has learned lives in your records and decisions, not in a model.
+No. Every AI call goes through one model-neutral layer (Amazon Bedrock's Converse API, through your own AWS account). v0.1.0 lists Anthropic's Claude Sonnet and Haiku and Amazon's Nova Pro and Ergo, and any listed model can take any task. You choose the model for each task in settings, and can compare a candidate in shadow, on the same requests, before trusting it. What LifeDeck has learned lives in your records and decisions, not in a model.
 
 ## Companion projects and designs
 

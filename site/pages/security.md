@@ -10,7 +10,8 @@ This page describes the public release, **v0.1.0**. It says what LifeDeck does t
 ## Your account, your data
 
 - **Self-hosted, one owner per instance.** Every LifeDeck instance is deployed into its owner's own AWS account. There is no LifeDeck service, no central database and no vendor with access to your instance.
-- **Data, compute and keys stay in your account.** Records live in your DynamoDB tables, files in your S3 buckets, and the AI runs through Amazon Bedrock in the same account.
+- **Data, compute and keys stay in your account.** Records live in your DynamoDB tables and files in your S3 buckets, in the region you deploy to.
+- **AI inference runs on Amazon Bedrock, through your own AWS account.** LifeDeck sends model requests only to Amazon Bedrock, under your account's permissions. It has no account with, and sends nothing directly to, any model's maker (in v0.1.0, Anthropic and Amazon). How Bedrock handles requests is governed by AWS's terms for Bedrock, not by LifeDeck. v0.1.0 uses Bedrock's US cross-region inference profiles, so a model request may be processed in another AWS Region in the United States; your stored data stays where you deployed it.
 - **Your configuration stays out of the code.** Anything specific to you, such as your own finance rules, lives in private configuration, never in the source repository.
 
 ## Signing in and access
@@ -23,15 +24,15 @@ This page describes the public release, **v0.1.0**. It says what LifeDeck does t
 ## AI and automation
 
 - **Model independence.** Every AI call goes through one model-neutral layer (Bedrock's Converse API). The owner chooses which model handles which task, in settings, and can compare a candidate model in shadow before trusting it.
-- **Minimum necessary disclosure.** Hardware identifiers in text sent to a model are masked, and secrets such as passwords and access codes are removed; originals are restored only in the answer shown to the owner. The same masking applies to what the API returns: identifiers are shown as their last four characters and secrets not at all, unless the owner asks to reveal them.
-- **AI proposes; you decide.** Items extracted from email wait in an Inbox for the owner's approval. Learning comes only from the owner's explicit decisions, never from the system's own automated actions. Governed automation exists only in shadow mode in this release: it records what it would have done, and does nothing.
+- **Minimum necessary disclosure.** Before any text is sent to a model, the model layer masks the protected values in it: full hardware identifiers to their last four characters, and secrets such as passwords and access codes entirely. Originals are put back only into the answer shown to the owner, from that request's own values. Images and PDFs can't be masked yet, so they go to a model only with the owner's explicit authorization for that request. The same masking applies to what the API returns: identifiers are shown as their last four characters and secrets not at all, unless the owner asks to reveal them.
+- **AI proposes; you decide.** Items extracted from email wait in an Inbox for the owner's approval, unless the owner has switched on automatic handling for that kind of routine item. That handling stops at a master switch, is journaled and can be undone, and never applies to safety alerts, security notices, requests to act or financial alerts. Learning comes only from the owner's explicit decisions, never from the system's own automated actions. Governed automation exists only in shadow mode in this release: it records what it would have done, and does nothing.
 - **Every decision is journaled.** Inbox decisions are recorded with who made them, on what authority and with what command, so they can be explained and reviewed.
 
 ## Integrity, recovery and erasure
 
 - **Records can't be silently lost or overwritten.** Every change goes through one versioned writer: a unique revision per write, conditional updates, and deletion markers that stop a stale device from bringing a deleted record back.
-- **Backups** use point-in-time recovery (35 days) and weekly exports kept in your account.
-- **Erasure is real.** Content in the knowledge graph is sealed under per-record keys. Erasing a record destroys its key (crypto-shredding), so a restored backup can't bring it back. Two independent recovery keys protect against losing access.
+- **Backups (implemented)** use point-in-time recovery (35 days) and weekly exports kept in your account, checked against a manifest of hashes, with an alarm if they go stale. These backups can still contain records deleted after the backup was taken.
+- **Erasure integrity (experimental).** In the knowledge graph, content is sealed under per-record keys. Erasing a record destroys its key (crypto-shredding) and is recorded in an append-only ledger, and the design requires that a restored backup can't bring the content back. Two independent recovery keys protect against losing access. In v0.1.0 the knowledge graph holds synthetic data only, so this is tested on synthetic data and isn't yet a protection for your records.
 - **Deleting the stack doesn't delete your data.** The tables, the files bucket and the user pool are retained if the infrastructure is removed; deleting them is a deliberate, separate step.
 
 ## The release process
