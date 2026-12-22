@@ -37,6 +37,7 @@ export interface WebAccessStackProps extends cdk.StackProps {
   acmKmsKeyArn?: string;     // ACM's AWS-managed key (alias/aws/acm): CloudFront has the service role describe it
   budgetEmail: string;
   budgetLimitUsd: number;
+  extraBudgetSites?: string[];   // other lifedeck:site tags the budget covers (site-stats)
 }
 
 export class WebAccessStack extends cdk.Stack {
@@ -57,7 +58,7 @@ export class WebAccessStack extends cdk.Stack {
     new budgets.CfnBudget(this, "Budget", {
       budget: { budgetName: "lifedeck-public-sites", budgetType: "COST", timeUnit: "MONTHLY",
         budgetLimit: { amount: props.budgetLimitUsd, unit: "USD" },
-        costFilters: { TagKeyValue: props.sites.map(s => `user:lifedeck:site$${s.site}`) } },
+        costFilters: { TagKeyValue: [...props.sites.map(s => s.site), ...(props.extraBudgetSites || [])].map(s => `user:lifedeck:site$${s}`) } },
       notificationsWithSubscribers: [
         { notification: { notificationType: "ACTUAL", comparisonOperator: "GREATER_THAN", threshold: 50, thresholdType: "PERCENTAGE" },
           subscribers: [{ subscriptionType: "EMAIL", address: props.budgetEmail }] },

@@ -18,7 +18,7 @@ Each site is built, planned, deployed, updated, rolled back and deleted on its o
   - no scripts, cookies, analytics or tracking;
   - no external fonts or other third-party resources (system fonts, one stylesheet, one icon);
   - `<meta name="referrer" content="no-referrer">`;
-  - no access logs. Operation is watched only through CloudFront's default aggregate metrics (request counts, bytes, error rates) and the budget, none of which records an individual visitor.
+  - visit statistics from CloudFront's own request records only, with a reduced field set (no network address, query string or cookie), raw records deleted after three days, daily totals kept (see *Statistics* below). The security page says so.
 - **The demo's state:** `site/site.json` `"demo"` is `"coming-soon"` until the demo is deployed and has passed live acceptance. Until then every page shows "Interactive demo — coming soon" and neither names nor links `demo.lifedeckai.org`. Setting it to `"live"` is a website release of its own. It is `"live"` from `site-v0.1.6` (2026-12-21), after the demo passed live acceptance.
 - **Versioning:** `site/site.json` holds the version. A release is an annotated `site-vX.Y.Z` tag, and only a tag is published.
 - **Checks:**
@@ -135,3 +135,84 @@ Neither site touches the general demo or LifeDeck production.
 - **Redirects (website):** `http://` goes to `https://`; `www.` goes to the apex; `/principles` goes to `/principles/`; `//other.example` stays on the site.
 - **Privacy:** in each browser, no cookies or storage and no request to any other host.
 - **Real Firefox, the demo:** load, reload and navigate the demo with every deployed header, including `Cross-Origin-Opener-Policy`. Local tests ran Firefox without that header (see `docs/COMPETITION_DEMO.md`), so this is the first check with it.
+
+## Statistics
+
+Daily visit statistics for both sites, from CloudFront's own request records. **No script, cookie, fingerprint or third-party request is added to either site, and neither site stack, nor either site's roles, changes.** A separate stack, `LifeDeckSiteStatsStack` (`cdk/lib/site-stats-stack.ts`), is deployed by the administrator with `tools/deploy-site-stats.sh`. It exists only when the private configuration names the distributions:
+
+```
+"web": { …, "siteStats": { "distributionIds": { "website": "E…", "competition-demo": "E…" }, "rawRetentionDays": 3 } }
+```
+
+**What CloudFront records** (standard logs v2, JSON; the field list is explicit, because the default includes the network address, query string and cookies):
+- **Recorded:** `date`, `time`, `x-host-header`, `cs-method`, `cs-uri-stem`, `sc-status`, `sc-bytes`, `sc-content-type`, `sc-range-start`, `x-edge-location`, `c-country`, `asn`, `cs(Referer)`, `cs(User-Agent)`.
+- **Never recorded:** `c-ip`, `cs-uri-query`, `cs(Cookie)`, `x-forwarded-for`, `c-port`, request and connection ids, function log data, TLS details. `tools/check-site-stats-template.mjs` refuses a template that names any of them.
+
+**Where it goes and for how long:**
+
+| Data | Where | Kept | Who can read it |
+|---|---|---|---|
+| Raw records | `lifedeck-site-logs-<account>`, under `<DistributionId>/<yyyy>/<MM>/<dd>/<HH>/` | **3 days** (lifecycle; unversioned, so expiry deletes) | The aggregator's role and the administrator role only (bucket policy denies everyone else). Private, SSE-S3, TLS only |
+| Daily totals | `lifedeck-site-stats-<account>/daily/<site>/<YYYY-MM-DD>.json` | Kept (lifetime statistics); older versions of a rewritten day 30 days | The administrator; the future LifeDeck dashboard gets read-only access to `daily/*` in its own release |
+| Aggregator logs | `/lifedeck/site-stats-aggregator` | 30 days | The administrator. Counts per run only, never a record |
+
+**What the totals hold** (`lifedeck.site-stats.daily/1`, `cdk/lib/site-stats/aggregate.js`), per site and UTC day:
+- requests and bytes;
+- **page views:** a GET of a page answered 200 or 304, not from a bot. Website: a path ending in `/` or `.html`. Demo: `/` or `/index.html`;
+- pages (normalized paths only);
+- **downloads:** the site's own files listed under *downloads* in `site/resources.json`. A GET answered 200, or 206 starting at byte 0, counts as a download start;
+- **referrers:** groups (direct, internal, search, social, GitHub, other) and up to 50 referring site names. Never a URL;
+- **countries:** as CloudFront derives them (approximate). The address itself is never logged;
+- edge locations;
+- **devices:** phone, tablet or computer;
+- **bot classes:** monitoring, AI crawler, search crawler, other bot, tool, probe, likely automated (a browser from a hosting network, reported but not subtracted);
+- status codes, and up to 20 paths that answered 404 (scanner probes grouped);
+- the requested host name.
+
+**No visitor count** is made in this phase: without the network address there is no honest estimate, and none is presented.
+
+**The aggregator:**
+- one Lambda (Node.js 24, inline code, the SDK only), hourly at :17;
+- reserved concurrency 1, so runs never overlap;
+- recomputes today and yesterday for each site from the raw records, and marks yesterday final.
+
+Its role may only:
+- `s3:GetObject` and `s3:ListBucket` on the raw bucket;
+- `s3:PutObject` on `daily/*`;
+- write its own log group.
+
+**Log delivery:**
+- one delivery source per distribution (`lifedeck-<site>-stats`), one S3 delivery destination;
+- the raw bucket accepts `s3:PutObject` from `delivery.logs.amazonaws.com` only for this account and these delivery sources (the same conditions as the earlier demo's working delivery);
+- creating a source needs the administrator's `logs:PutDeliverySource`, `PutDeliveryDestination` and `CreateDelivery`, and `cloudfront:AllowVendedLogDeliveryForResource` on the two distributions.
+
+**Budget:** the stack's resources are tagged `lifedeck:site=site-stats`, and `LifeDeckWebAccessStack`'s public-sites budget includes that tag. That is a one-line change, deployed with it.
+
+**Estimated monthly cost** (us-east-1, at the sites' present traffic: thousands to tens of thousands of requests, about 0.5 KB per record):
+
+| Item | Estimate |
+|---|---|
+| CloudWatch vended-log delivery to S3 (about US$0.25/GB) | < US$0.02 |
+| S3 storage and requests (raw kept 3 days; tiny daily files) | < US$0.02 |
+| Lambda (720 runs × ~1 s × 256 MB) | free tier; otherwise < US$0.01 |
+| EventBridge schedule, CloudWatch Logs | < US$0.05 |
+| **Total** | **about US$0.10 a month or less**, growing roughly with requests; a crawler storm costs about US$0.25 per GB of records |
+
+**Deployment (administrator, after approval):**
+1. Publish the revised security page first (a website release, `site-v0.1.10`), so the statement is true before logging starts.
+2. Add `web.siteStats` to the private configuration.
+3. Run `aws_guard.py run production-admin -- tools/deploy-site-stats.sh plan` (needs a clean checkout and `LIFEDECK_CONFIG_DIR`). It synthesizes, refuses a template that isn't as described here, and prints the change set. Then `… execute <name>`.
+4. Deploy `LifeDeckWebAccessStack` for the budget tag (administrator, as for its other changes).
+5. Run `tools/deploy-site-stats.sh verify`: the two deliveries and their fields, the 3-day rule, the unversioned raw bucket, raw objects arriving, and the first daily files after the next :17.
+
+**Rollback:**
+- `tools/deploy-site-stats.sh disable` deletes the two log deliveries: logging stops at once, nothing on either site changes, and the stack is left drifted until it is deleted or redeployed.
+- `… delete` removes the stack. The two buckets are retained; empty and delete them by hand if the totals aren't wanted.
+- Revert the security page with the next website release.
+
+**Tests:** `node --test tools/test_site_stats.mjs` covers:
+- the aggregator on synthetic records;
+- the hourly handler against a stub S3;
+- the stack synthesized and checked;
+- the checker refusing weakened templates.
+
