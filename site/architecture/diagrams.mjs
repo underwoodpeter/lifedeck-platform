@@ -12,6 +12,7 @@
 //   planned      designed or intended; not implemented
 //   context      outside LifeDeck (people, devices, providers, companion projects)
 
+import { dataDiagrams } from "./data-diagrams.mjs";
 export const SOURCE = { repository: "lifedeck-platform", release: "v0.1.0", commit: "5822b9f", date: "2026-12-13" };
 export const REVIEWED = "2026-12-22";
 
@@ -242,6 +243,7 @@ export const diagrams = [
     ],
     notes: [{ x: 650, y: 470, text: "Conceptual: the parts shown are implemented;", anchor: "start" }, { x: 650, y: 488, text: "the drawing simplifies their flow.", anchor: "start" }],
   },
+  ...dataDiagrams,
 ];
 
 // ── Rendering ────────────────────────────────────────────────────────────────
@@ -255,6 +257,23 @@ const DASH = { implemented: null, deployed: null, experimental: "7 4", disabled:
 export const STATUS_WORD = { implemented: "Implemented", deployed: "Deployed, source not yet public", experimental: "Experimental", disabled: "Disabled", planned: "Planned", context: "Context: for orientation" };
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 const x = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Crow's-foot notation at end p of a line towards q: "one" (exactly one), "zeroOrOne",
+// "oneOrMany", "zeroOrMany". The symbol nearest the entity is the maximum (bar = one, foot = many);
+// the outer one is the minimum (bar = one, circle = zero).
+function crowsFoot(p, q, kind, t) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+  const at = d => [p[0] + ux * d, p[1] + uy * d], f = n => n.toFixed(1), out = [];
+  const bar = d => { const [x, y] = at(d); out.push(`<line x1="${f(x + nx * 7)}" y1="${f(y + ny * 7)}" x2="${f(x - nx * 7)}" y2="${f(y - ny * 7)}" stroke="${t.arrow}" stroke-width="1.6"/>`); };
+  const foot = () => { const [x, y] = at(13); for (const s of [-1, 0, 1]) out.push(`<line x1="${f(x)}" y1="${f(y)}" x2="${f(p[0] + nx * 8 * s)}" y2="${f(p[1] + ny * 8 * s)}" stroke="${t.arrow}" stroke-width="1.6"/>`); };
+  const ring = d => { const [x, y] = at(d); out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="4.5" fill="${t.bg}" stroke="${t.arrow}" stroke-width="1.6"/>`); };
+  if (kind === "one") { bar(6); bar(12); }
+  else if (kind === "zeroOrOne") { bar(6); ring(17); }
+  else if (kind === "oneOrMany") { foot(); bar(18); }
+  else if (kind === "zeroOrMany") { foot(); ring(19); }
+  else throw new Error(`unknown cardinality ${kind}`);
+  return out.join("");
+}
 
 export function renderSVG(d, themeName = "light") {
   const t = THEMES[themeName], out = [];
@@ -270,7 +289,9 @@ export function renderSVG(d, themeName = "light") {
   }
   const labels = [];
   for (const a of d.arrows) {
-    out.push(`<line x1="${a.from[0]}" y1="${a.from[1]}" x2="${a.to[0]}" y2="${a.to[1]}" stroke="${t.arrow}" stroke-width="1.6"${a.dashed ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#a)"/>`);
+    // A relationship (a.card = [at from, at to]) is drawn with crow's-foot ends, not an arrowhead.
+    out.push(`<line x1="${a.from[0]}" y1="${a.from[1]}" x2="${a.to[0]}" y2="${a.to[1]}" stroke="${t.arrow}" stroke-width="1.6"${a.dashed ? ' stroke-dasharray="5 4"' : ""}${a.card ? "" : ' marker-end="url(#a)"'}/>`);
+    if (a.card) { if (a.card[0]) out.push(crowsFoot(a.from, a.to, a.card[0], t)); if (a.card[1]) out.push(crowsFoot(a.to, a.from, a.card[1], t)); }
     if (a.label) labels.push(a);
   }
   for (const b of d.boxes) {

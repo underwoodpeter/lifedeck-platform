@@ -36,10 +36,10 @@ test("the pages, the first showcase and the 404 page are built", () => {
 // for every diagram its source and review date and a text description. Nothing planned is a protection.
 test("architecture: every page and diagram, both colour schemes, captions with source and review date, text descriptions", async () => {
   const { diagrams } = await import("./architecture/diagrams.mjs");
-  assert.equal(diagrams.length, 9, "eight architecture diagrams and the Evidence Firewall illustration");
-  for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "architecture/decisions"])
+  assert.equal(diagrams.length, 19, "nine architecture diagrams and ten data architecture diagrams");
+  for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "architecture/decisions"])
     assert.ok(fs.existsSync(path.join(DIST, p, "index.html")), p);
-  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall"].map(p => page(`${p}/index.html`)).join("\n");
+  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall"].map(p => page(`${p}/index.html`)).join("\n");
   for (const d of diagrams) {
     for (const v of [`${d.id}.svg`, `${d.id}.dark.svg`]) {
       const svg = read(path.join(DIST, "architecture/diagrams", v));
@@ -290,4 +290,13 @@ test("FAQ: every question answered, with what is published told apart from desig
   for (const f of files) assert.ok(!/ingestion/i.test(path.relative(DIST, f)), `no ingestion file is published: ${path.relative(DIST, f)}`);
   assert.match(faq, /href="https:\/\/github\.com\/underwoodpeter\/lifedeck-platform\/security\/advisories\/new"/);
   for (const f of html) assert.match(read(f), /<nav[^>]*>.*<a href="\/faq\/"[^>]*>FAQ<\/a>/s, path.relative(DIST, f));
+});
+
+test("data architecture: no storage internals in the public data pages and diagrams", async () => {
+  const files = ["architecture/data/model/index.html", "architecture/data/storage/index.html",
+    ...fs.readdirSync(path.join(DIST, "architecture/diagrams")).filter(f => f.startsWith("data-")).map(f => `architecture/diagrams/${f}`)];
+  // Key formats, table, index and attribute names, and field-level schema stay private.
+  const banned = [/\b[A-Z][A-Z_]{2,}#/, /\bGSI\d/, /\bg\dpk\b/, /\bexpiresAt\b/, /\bPK\b|\bSK\b/, /tripdeck/i, /PendingEvents|IntelTable|GraphKeys/, /status-index/,
+    /\btravelerIds?\b|\bparentEventId\b|\breservationId\b|\braw_json\b/, /LIFEDECK_SCHEMA|records\.js|graph\.js|pending\.js/];
+  for (const f of files) { const s = read(path.join(DIST, f)); for (const re of banned) assert.doesNotMatch(s, re, `${f}: ${re}`); }
 });

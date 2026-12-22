@@ -87,6 +87,8 @@ Each diagram names the source it was drawn from and the date it was last checked
 
 - **[The instance](/architecture/instance/):** the runtime of one owner's deployment, and its access and privacy boundaries.
 - **[Data](/architecture/data/):** record integrity with a single writer, and backups, recovery and erasure.
+  - **[The data model](/architecture/data/model/):** three logical layers and the entity-relationship models by domain.
+  - **[Storage and governance](/architecture/data/storage/):** the temporal knowledge graph, governance and evidence, and the DynamoDB reference implementation.
 - **[Intelligence](/architecture/intelligence/):** decisions, learning and automation under the owner's authority, and model independence.
 - **[The Evidence Firewall](/architecture/evidence-firewall/):** the principle that decides what counts as evidence for learning.
 - **[Delivery](/architecture/delivery/):** from public source to the owner's production, and how public code is kept free of private data.
@@ -106,3 +108,13 @@ Every diagram is a standalone SVG, in a light and a dark version, with its own t
 - Model independence and the AI boundary: [light](/architecture/diagrams/models.svg) · [dark](/architecture/diagrams/models.dark.svg)
 - The Evidence Firewall (conceptual): [light](/architecture/diagrams/evidence-firewall.svg) · [dark](/architecture/diagrams/evidence-firewall.dark.svg)
 - From source to production: [light](/architecture/diagrams/delivery.svg) · [dark](/architecture/diagrams/delivery.dark.svg)
+- Three logical layers: [light](/architecture/diagrams/data-layers.svg) · [dark](/architecture/diagrams/data-layers.dark.svg)
+- How to read the data models: [light](/architecture/diagrams/data-notation.svg) · [dark](/architecture/diagrams/data-notation.dark.svg)
+- People and identity documents: [light](/architecture/diagrams/data-people.svg) · [dark](/architecture/diagrams/data-people.dark.svg)
+- Travel and reservations: [light](/architecture/diagrams/data-travel.svg) · [dark](/architecture/diagrams/data-travel.dark.svg)
+- Finance: [light](/architecture/diagrams/data-finance.svg) · [dark](/architecture/diagrams/data-finance.dark.svg)
+- Health (mostly planned): [light](/architecture/diagrams/data-health.svg) · [dark](/architecture/diagrams/data-health.dark.svg)
+- Property, vehicles and home: [light](/architecture/diagrams/data-home.svg) · [dark](/architecture/diagrams/data-home.dark.svg)
+- Temporal knowledge graph: [light](/architecture/diagrams/data-graph.svg) · [dark](/architecture/diagrams/data-graph.dark.svg)
+- Governance, authority and evidence: [light](/architecture/diagrams/data-governance.svg) · [dark](/architecture/diagrams/data-governance.dark.svg)
+- Reference implementation on Amazon DynamoDB: [light](/architecture/diagrams/data-dynamodb.svg) · [dark](/architecture/diagrams/data-dynamodb.dark.svg)

@@ -8,6 +8,10 @@ path: /architecture/data/
 
 LifeDeck's data is the owner's history: it has to survive concurrent devices, retries, older app versions, restores and mistakes, for decades. Two designs carry that: one writer for records, and recovery that never undoes an erasure.
 
+The data itself is modelled on two further pages:
+- **[The data model](/architecture/data/model/):** three logical layers, and entity-relationship models for people, travel, finance, health and the home, today and as targeted.
+- **[Storage and governance](/architecture/data/storage/):** the temporal knowledge graph, the governance and evidence model, and the reference implementation on Amazon DynamoDB.
+
 ## Record integrity: one writer
 
 ![Record integrity: the web app, Inbox approvals, experimental rules and automation, and tools all write through records.js, which gives every write a unique revision, conditional updates, idempotent creates and deletion markers, and allows restore only by a journaled decision; an audit test checks that no writer bypasses it.](/architecture/diagrams/records.svg)

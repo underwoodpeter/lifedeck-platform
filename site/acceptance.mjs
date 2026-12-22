@@ -10,7 +10,7 @@ const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
 const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"],
   ["/architecture/", "architecture"], ["/architecture/instance/", "architecture-instance"], ["/architecture/data/", "architecture-data"],
-  ["/architecture/intelligence/", "architecture-intelligence"], ["/architecture/delivery/", "architecture-delivery"], ["/architecture/evidence-firewall/", "architecture-evidence-firewall"], ["/architecture/decisions/", "architecture-decisions"]];
+  ["/architecture/intelligence/", "architecture-intelligence"], ["/architecture/delivery/", "architecture-delivery"], ["/architecture/evidence-firewall/", "architecture-evidence-firewall"], ["/architecture/data/model/", "architecture-data-model"], ["/architecture/data/storage/", "architecture-data-storage"], ["/architecture/decisions/", "architecture-decisions"]];
 const results = [];
 const rec = (engine, view, name, ok, detail) => results.push({ engine, view, name, ok: !!ok, ...(detail ? { detail } : {}) });
 
