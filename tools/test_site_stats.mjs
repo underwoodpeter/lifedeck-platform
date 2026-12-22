@@ -126,6 +126,14 @@ test("an interrupted run writes nothing for the day it failed on, and says so", 
   assert.ok(t.stored["daily/competition-demo/2026-12-22.json"], "other sites unaffected");
 });
 
+test("a refused read of a stored day (not a missing one) writes nothing: S3's AccessDenied is never taken as 'no file yet'", async () => {
+  const t = stubS3({ "EWEBSITE0001/2026/12/22/10/a.gz": gz([rec()]) });
+  const send = t.s3.send.bind(t.s3);
+  t.s3.send = async c => { if (c.name === "Get" && c.input.Bucket === "stats") throw Object.assign(new Error("denied"), { name: "AccessDenied", $metadata: { httpStatusCode: 403 } }); return send(c); };
+  await assert.rejects(A.handler({ now: "2026-12-22T12:17:00Z" }, null, t), /nothing partial/);
+  assert.equal(t.s3.puts.length, 0);
+});
+
 test("duplicate objects (identical content) are read once", async () => {
   const body = gz([rec(), rec({ "cs-uri-stem": "/faq/" })]);
   const t = stubS3({ "EWEBSITE0001/2026/12/22/10/a.gz": body, "EWEBSITE0001/2026/12/22/10/a-copy.gz": body });
@@ -194,5 +202,7 @@ test("the checker refuses weakened templates", () => {
   assert.ok(mutate(R => { raw(R).Properties.VersioningConfiguration = { Status: "Enabled" }; }).some(p => /versioned/.test(p)));
   assert.ok(mutate(R => first(R, "AWS::IAM::Policy").Properties.PolicyDocument.Statement.push({ Effect: "Allow", Action: "s3:DeleteObject", Resource: "*" })).length >= 2);
   assert.ok(mutate(R => { R.Extra = { Type: "AWS::CloudFront::Distribution", Properties: {} }; }).some(p => /not allowed/.test(p)));
+  const list = R => first(R, "AWS::IAM::Policy").Properties.PolicyDocument.Statement.find(s => s.Sid === "ListDailyCounts");
+  assert.ok(mutate(R => { delete list(R).Condition; }).some(p => /beyond daily/.test(p)), "listing the counts bucket is limited to daily/");
   assert.ok(FORBIDDEN_FIELDS.includes("cs(Referer)"));
 });
