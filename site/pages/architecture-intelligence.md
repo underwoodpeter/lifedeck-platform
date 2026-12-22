@@ -1,6 +1,6 @@
 ---
 title: Intelligence
-description: How LifeDeck learns and automates under the owner's authority, and how it keeps AI models interchangeable and inside the owner's account.
+description: How LifeDeck learns and automates under the owner's authority, and how it keeps AI models interchangeable, with inference through the owner's own AWS account.
 path: /architecture/intelligence/
 ---
 
@@ -30,16 +30,16 @@ LifeDeck's intelligence is built to stay subordinate to its owner. Proposals wai
 
 ## Model independence and the AI boundary
 
-![Model independence: AI tasks and masked protected values pass through one model layer on Bedrock's model-neutral Converse API in the owner's account, with the owner's choice of model per task, a shadow model for comparison and evaluation datasets; answers are parsed as data, never as instructions.](/architecture/diagrams/models.svg)
+![Model independence: every AI task goes through one model layer, which masks protected values in the text before anything is sent and sends images and PDFs only with the owner's authorization, to Bedrock's model-neutral Converse API through the owner's AWS account, with the owner's choice of model per task, a shadow model for comparison and evaluation datasets; answers are parsed as data, never as instructions.](/architecture/diagrams/models.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): the model layer, model settings, evaluation datasets and masking. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/models.svg) · [dark](/architecture/diagrams/models.dark.svg).*
 
 **Text description.**
-- **One model layer:** every AI task (review, extraction, questions) calls one model layer. It uses Amazon Bedrock's model-neutral Converse API in the owner's own account, so any listed model can take any task.
+- **One model layer:** every AI task (review, extraction, questions) calls one model layer. It uses Amazon Bedrock's model-neutral Converse API through the owner's own AWS account, so any listed model can take any task.
 - **The owner chooses:** which model runs each task is the owner's setting.
 - **Shadow comparison:** a shadow model can answer the same requests for comparison, without its answers being used.
 - **Evaluation:** datasets with frozen versions and held-out cases measure models before a change.
-- **Masking:** before a request leaves the app's data, protected values are masked, identifiers to their last four characters and secrets entirely.
-- **Answers are data:** a model's answer is parsed as data, never followed as an instruction. Masked values are restored only where the answer left them unchanged.
+- **Masking, in the model layer:** before any text is sent to a model, the model layer masks the protected values in it: full hardware identifiers to their last four characters, and authentication secrets entirely. Images and PDFs can't be masked yet, so they go to a model only with the owner's explicit authorization for that request.
+- **Answers are data:** a model's answer is parsed as data, never followed as an instruction. Masked values in an answer are put back only from that request's own originals.
 
 **Why it looks like this:** [model independence](/architecture/decisions/#dd-07-model-independence).

@@ -24,19 +24,19 @@ Only the owner's explicit decisions count as evidence for learning: [the Evidenc
 
 ### Model independence
 
-AI models are interchangeable components, called inside the owner's account.
+AI models are interchangeable components. Inference runs on Amazon Bedrock through the owner's own AWS account.
 
 ### Data integrity and recovery
 
-Every record has one guarded writer, and recovery is designed never to undo an erasure.
+Every record has one guarded writer. Recovery is designed never to undo an erasure; that part is experimental, tested on synthetic data only.
 
 ## LifeDeck in context
 
-![LifeDeck in context: the owner's devices, the LifeDeck instance in the owner's own AWS account with its AI models, backups and experimental knowledge graph, and the separate public website, demo and OpenClaw showcase, which hold no personal data.](/architecture/diagrams/context.svg)
+![LifeDeck in context: the owner's devices, the LifeDeck instance in the owner's own AWS account with AI inference on Amazon Bedrock, backups and the experimental knowledge graph, and the public website, demo and OpenClaw showcase, which hold no personal data and have no connection to the owner's private instance.](/architecture/diagrams/context.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026); the public sites from lifedeck-platform `e8cb8e2`; {{link:admin-v100|LifeDeck Admin v1.0.0}}; {{link:openclaw-source|OpenClaw tag challenge-demo}} (`a0c69b7`). Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/context.svg) · [dark](/architecture/diagrams/context.dark.svg).*
 
-**Text description.** The owner uses the web app and, optionally, LifeDeck Admin on an iPhone or iPad. The LifeDeck instance runs entirely in the owner's own AWS account: the app, its API, its data, its Inbox, its backups, and AI models called inside the same account. An optional mail agent on the owner's computer sends proposals to the Inbox; it can't change records. LifeDeck Admin talks only to the owner's own computer over a private network, never to a public endpoint. The public website and the public demo are separate, hold no personal data and have no connection to any instance. The OpenClaw showcase is a frozen competition submission that ran against a separate demonstration instance.
+**Text description.** The owner uses the web app and, optionally, LifeDeck Admin on an iPhone or iPad. The LifeDeck instance runs entirely in the owner's own AWS account: the app, its API, its data, its Inbox, its backups, and AI inference on Amazon Bedrock through the owner's own AWS account. An optional mail agent on the owner's computer sends proposals to the Inbox with a companion key, never the owner's authority; it doesn't decide on them or change records. LifeDeck Admin talks only to the owner's own computer over a private network, never to a public endpoint. The public website, the public demo and the OpenClaw showcase hold no personal data and have no connection to the owner's private instance. The OpenClaw showcase is a frozen competition submission that ran against its own separate demonstration instance.
 
 ## An architecture with reference implementations
 
@@ -56,7 +56,7 @@ LifeDeck is an independent project. It isn't a commercial product or service, it
 
 ## Architectural vocabulary
 
-These concepts name what the architecture guarantees. Each links to where it is described and to the decisions behind it.
+These concepts are the architecture's requirements. They aren't all guarantees yet: how far each is implemented is stated on the linked pages. Governed Execution is experimental and runs in shadow only; Erasure Integrity is experimental and tested on synthetic data only. Each concept links to where it is described and to the decisions behind it.
 
 | Concept | Purpose | Where |
 |---|---|---|
