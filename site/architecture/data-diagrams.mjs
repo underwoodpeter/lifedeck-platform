@@ -56,14 +56,16 @@ const layers = (() => {
 // ── Domain models ──────────────────────────────────────────────────────────
 const people = (() => {
   const person = box("person", 1, 0, "Person", ["a traveller or household member"], "implemented");
+  const cit = box("cit", 0, 0, "Citizenship", ["a country, with dates"], "planned");
   const doc = box("doc", 0, 1, "Identity document", ["passport, licence, trusted", "traveller card, vaccination"], "implemented", { h: 90 });
   const visa = box("visa", 2, 1, "Visa or entry permission", ["by country, with validity"], "implemented");
   const hh = box("hh", 2, 0, "Household", ["who decides for whom"], "experimental");
   return {
     id: "data-people", width: W, height: 440, title: "People and identity documents",
-    desc: "A person (a traveller or household member) holds zero or more identity documents, such as passports, driving licences, trusted-traveller cards and vaccination records; each document belongs to exactly one person. A person is granted zero or more visas or entry permissions; each belongs to one person. Persons belong to households, which record who decides for whom; households are experimental. Linking a visa to the passport it was issued against is planned. Today a passport can be recorded twice, inside the person and as a document; making the document the one authoritative record is planned.",
-    groups: [], boxes: [person, doc, visa, hh],
+    desc: "A person (a traveller or household member) holds zero or more identity documents, so several passports, driving licences, trusted-traveller cards and vaccination records are possible; each document belongs to exactly one person. A person is granted zero or more visas or entry permissions; each belongs to one person. A person can hold several citizenships, each a country with dates; citizenship as its own entity is planned (today a passport implies it). Persons belong to households, which record who decides for whom; households are experimental. Linking a visa to the passport it was issued against is planned. Today a passport can be recorded twice, inside the person and as a document; making the document the one authoritative record is planned.",
+    groups: [], boxes: [person, cit, doc, visa, hh],
     arrows: [
+      rel(person, "l", cit, "r", ["one", "zeroOrMany"], "holds (planned)", { planned: true, labelAt: [307, 100] }),
       rel(person, "b", doc, "t", ["one", "zeroOrMany"], "holds", { fa: 0.25, labelAt: [250, 190] }),
       rel(person, "b", visa, "t", ["one", "zeroOrMany"], "is granted", { fa: 0.75, labelAt: [710, 190] }),
       rel(person, "r", hh, "l", ["oneOrMany", "zeroOrMany"], "member of (experimental)", { labelAt: [652, 132] }),
@@ -84,7 +86,7 @@ const travel = (() => {
   const sup = box("sup", 2, 2, "Supplier", ["cruise line, hotel, airline"], "planned");
   return {
     id: "data-travel", width: W, height: 520, title: "Travel and reservations",
-    desc: "A travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes one port call per day. A travel event has zero or more reservations, the commercial bookings, implemented for cruises with other kinds planned; each reservation has one or more units (a cabin, room or seat) assigned to people. Reservations are deployed in the owner's instance; their source is not yet public. A reservation is linked to its deposit and final-payment bills. A trip is worked out from dates today; storing it, when something needs to link to it, is planned. The supplier as its own entity is planned.",
+    desc: "A travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes one port call per day. A travel event has zero or more reservations, the commercial bookings, implemented for cruises with other kinds planned; each reservation has one or more travellers and one or more units (a cabin, room or seat) assigned to them, so a cruise can carry several reservations and several cabins. Reservations are deployed in the owner's instance; their source is not yet public. A reservation is linked to its deposit and final-payment bills. A trip is worked out from dates today; storing it, when something needs to link to it, is planned. The supplier as its own entity is planned.",
     groups: [], boxes: [trip, ev, person, port, rsv, bill, unit, sup],
     arrows: [
       rel(trip, "r", ev, "l", ["zeroOrOne", "zeroOrMany"], "groups (planned)", { planned: true, labelAt: [307, 100] }),
@@ -93,6 +95,7 @@ const travel = (() => {
       rel(ev, "b", rsv, "t", ["one", "zeroOrMany"], "has", { labelAt: [505, 196], anchor: "start" }),
       rel(rsv, "r", bill, "l", ["one", "zeroOrMany"], "paid through", { fa: 0.4, labelAt: [652, 252] }),
       rel(rsv, "b", unit, "t", ["one", "oneOrMany"], "has", { labelAt: [505, 356], anchor: "start" }),
+      rel(rsv, "r", person, "b", ["zeroOrMany", "oneOrMany"], "travellers", { fa: 0.1, fb: 0.2, labelAt: [700, 200] }),
       rel(rsv, "r", sup, "l", ["zeroOrMany", "one"], "with (planned)", { fa: 0.85, fb: 0.4, planned: true, labelAt: [660, 352] }),
     ],
   };
@@ -100,26 +103,28 @@ const travel = (() => {
 
 const finance = (() => {
   const person = box("person", 0, 0, "Person", ["see People"], "context");
-  const inst = box("inst", 1, 0, "Payment instrument", ["card or bank account;", "virtual cards linked"], "implemented", { h: 90 });
-  const fund = box("fund", 2, 0, "Funding account", ["checking or credit line"], "implemented");
-  const sub = box("sub", 0, 1, "Subscription", ["reconciled with receipts"], "implemented");
+  const fund = box("fund", 1, 0, "Funding account", ["checking or credit line;", "one or more holders"], "implemented", { h: 90 });
+  const inst2 = box("inst2", 2, 0, "Institution", ["bank, issuer, insurer"], "planned");
+  const inst = box("inst", 0, 1, "Payment instrument", ["card or bank account;", "virtual cards linked"], "implemented", { h: 90 });
   const pay = box("pay", 1, 1, "Payment", ["recorded beside its bill"], "implemented");
-  const inst2 = box("inst2", 2, 1, "Institution", ["bank, issuer, insurer"], "planned");
-  const loy = box("loy", 0, 2, "Loyalty account", ["programme, member, balance"], "implemented");
+  const merch = box("merch", 2, 1, "Merchant", ["who was paid"], "experimental");
+  const sub = box("sub", 0, 2, "Subscription", ["reconciled with receipts"], "implemented");
   const bill = box("bill", 1, 2, "Bill", ["the obligation, kept", "apart from payments"], "implemented", { h: 90 });
   const acct = box("acct", 2, 2, "Account", ["utility or bill account"], "implemented");
   return {
     id: "data-finance", width: W, height: 560, title: "Finance",
-    desc: "A person is the cardholder of zero or more payment instruments (cards and bank accounts; virtual cards are linked to their card). Each instrument draws on exactly one funding account, a checking account or a credit line; several cardholders can share one account. A bill is the obligation and is kept apart from the payments made against it: a bill is settled by zero or more payments, each made with zero or one instrument (cash has none), and never matched by amount alone. A bill is issued for an account; today that link is matched by name, and a recorded link is planned. Subscriptions are reconciled with their receipts and charged to an instrument. Loyalty accounts record a programme, its member and its balance. Institutions as their own entity are planned.",
-    groups: [], boxes: [person, inst, fund, sub, pay, inst2, loy, bill, acct],
+    desc: "A funding account (a checking account or credit line) has one or more holders, so joint accounts are possible; account holding is recorded in the experimental graph. A person is the cardholder or authorized user of zero or more payment instruments (cards and bank accounts); virtual cards are linked to the card they belong to. Each instrument draws on exactly one funding account, and several cardholders can share one account. A bill is the obligation and is kept apart from the payments made against it: a bill is settled by zero or more payments, each made with zero or one instrument (cash has none) and paid to zero or one merchant (merchants are experimental). Payments are never matched by amount alone. Subscriptions are reconciled with their receipts and charged to an instrument. A bill is issued for an account; today that link is matched by name, and a recorded link is planned. Institutions as their own entity are planned. Loyalty accounts, recorded per member, are not shown.",
+    groups: [], boxes: [person, fund, inst2, inst, pay, merch, sub, bill, acct],
     arrows: [
-      rel(person, "r", inst, "l", ["one", "zeroOrMany"], "cardholder", { labelAt: [307, 100] }),
-      rel(inst, "r", fund, "l", ["oneOrMany", "one"], "draws on", { labelAt: [652, 100] }),
-      rel(pay, "t", inst, "b", ["zeroOrMany", "zeroOrOne"], "made with", { labelAt: [488, 205], anchor: "start" }),
+      rel(person, "r", fund, "l", ["oneOrMany", "zeroOrMany"], "holds (experimental)", { labelAt: [307, 100] }),
+      rel(fund, "r", inst2, "l", ["zeroOrMany", "one"], "held at (planned)", { planned: true, labelAt: [652, 100] }),
+      rel(person, "b", inst, "t", ["one", "zeroOrMany"], "cardholder or authorized user", { labelAt: [143, 176], anchor: "start" }),
+      rel(inst, "t", fund, "b", ["oneOrMany", "one"], "draws on", { fa: 0.9, fb: 0.4, labelAt: [410, 182] }),
+      rel(pay, "l", inst, "r", ["zeroOrMany", "zeroOrOne"], "made with", { labelAt: [307, 260] }),
+      rel(pay, "r", merch, "l", ["zeroOrMany", "zeroOrOne"], "paid to", { labelAt: [652, 260] }),
       rel(bill, "t", pay, "b", ["one", "zeroOrMany"], "settled by", { labelAt: [488, 365], anchor: "start" }),
       rel(bill, "r", acct, "l", ["zeroOrMany", "one"], "issued for (planned link)", { planned: true, labelAt: [652, 414] }),
-      rel(fund, "b", inst2, "t", ["zeroOrMany", "one"], "held at (planned)", { planned: true, labelAt: [833, 205], anchor: "start" }),
-      rel(sub, "r", inst, "b", ["zeroOrMany", "one"], "charged to", { fb: 0.15, labelAt: [300, 214] }),
+      rel(sub, "t", inst, "b", ["zeroOrMany", "one"], "charged to", { labelAt: [143, 365], anchor: "start" }),
     ],
   };
 })();
@@ -154,25 +159,29 @@ const health = (() => {
 })();
 
 const home = (() => {
-  const room = box("room", 0, 0, "Room", ["part of a property"], "experimental");
+  const person = box("person", 0, 0, "Person", ["see People"], "context");
   const prop = box("prop", 1, 0, "Property", ["a place; text in records today"], "experimental");
-  const util = box("util", 2, 0, "Utility account", ["power, water, internet"], "implemented");
-  const veh = box("veh", 0, 1, "Vehicle", ["a vehicle as its own entity"], "planned");
-  const item = box("item", 1, 1, "Personal item", ["devices and appliances;", "network and power links"], "implemented", { h: 90 });
-  const read = box("read", 2, 1, "Reading", ["home telemetry, expiring"], "implemented");
-  const pol = box("pol", 0, 2, "Policy", ["vehicle or home insurance"], "implemented");
-  const reg = box("reg", 1, 2, "Registration", ["an identity-type document"], "implemented");
+  const room = box("room", 2, 0, "Room", ["part of a property"], "experimental");
+  const ten = box("ten", 0, 1, "Tenancy", ["who rents, from when to when"], "planned");
+  const pol = box("pol", 1, 1, "Policy", ["home or vehicle insurance,", "each with its period"], "implemented", { h: 90 });
+  const util = box("util", 2, 1, "Utility account", ["power, water, internet"], "implemented");
+  const veh = box("veh", 0, 2, "Vehicle", ["registration is a document"], "planned");
+  const maint = box("maint", 1, 2, "Maintenance", ["a dated task or service"], "experimental");
+  const item = box("item", 2, 2, "Personal item", ["devices, appliances; network", "and power links; readings"], "implemented", { h: 90 });
   return {
-    id: "data-home", width: W, height: 520, title: "Property, vehicles and home",
-    desc: "A property is a place, experimental in the graph and held as text in records today; it contains rooms. A utility account (power, water, internet) serves a property; today that is text, and a recorded link is planned. Personal items (devices and appliances) are located at a property, connected to each other by network and power links, and report readings (home telemetry, which expires). A vehicle as its own entity is planned, with links to the policies that insure it and the registration document that registers it; today vehicle insurance is a policy and registration is a document.",
-    groups: [], boxes: [room, prop, util, veh, item, read, pol, reg],
+    id: "data-home", width: W, height: 560, title: "Property, vehicles and home",
+    desc: "A property is a place, experimental in the graph and held as text in records today; it contains rooms, and is owned by one or more people (ownership is recorded in the experimental graph). A tenancy records who rents a property and for which period; it is planned. Policies (home or vehicle insurance) each have a coverage period, so a property's or vehicle's insurance history is the sequence of its policies; recording which property or vehicle a policy covers is planned. A utility account (power, water, internet) serves a property; today that is text. Personal items (devices and appliances) are connected by network and power links and report home readings. Maintenance tasks, dated services for a vehicle or an item, are experimental in the graph. A vehicle as its own entity is planned; today its registration is a document and its insurance is a policy.",
+    groups: [], boxes: [person, prop, room, ten, pol, util, veh, maint, item],
     arrows: [
-      rel(prop, "l", room, "r", ["one", "zeroOrMany"], "contains", { labelAt: [307, 100] }),
-      rel(prop, "r", util, "l", ["one", "zeroOrMany"], "served by (planned link)", { planned: true, labelAt: [652, 100] }),
-      rel(prop, "b", item, "t", ["zeroOrOne", "zeroOrMany"], "located at", { labelAt: [488, 196], anchor: "start" }),
-      rel(item, "r", read, "l", ["one", "zeroOrMany"], "reports", { fa: 0.4, labelAt: [652, 252] }),
-      rel(veh, "b", pol, "t", ["one", "zeroOrMany"], "insured by (planned)", { planned: true, labelAt: [143, 365], anchor: "start" }),
-      rel(veh, "b", reg, "t", ["one", "zeroOrMany"], "registered by (planned)", { fa: 0.9, fb: 0.1, planned: true, labelAt: [330, 340] }),
+      rel(person, "r", prop, "l", ["oneOrMany", "zeroOrMany"], "owns (experimental)", { labelAt: [307, 100] }),
+      rel(prop, "r", room, "l", ["one", "zeroOrMany"], "contains", { labelAt: [652, 100] }),
+      rel(person, "b", ten, "t", ["one", "zeroOrMany"], "rents (planned)", { planned: true, labelAt: [143, 196], anchor: "start" }),
+      rel(ten, "t", prop, "b", ["zeroOrMany", "one"], "of (planned)", { fa: 0.9, fb: 0.2, planned: true, labelAt: [330, 190] }),
+      rel(pol, "t", prop, "b", ["zeroOrMany", "zeroOrOne"], "insures, dated (planned)", { planned: true, labelAt: [488, 196], anchor: "start" }),
+      rel(util, "t", prop, "b", ["zeroOrMany", "one"], "serves (planned link)", { fa: 0.2, fb: 0.9, planned: true, labelAt: [690, 190] }),
+      rel(pol, "b", veh, "t", ["zeroOrMany", "zeroOrOne"], "insures (planned)", { fa: 0.2, fb: 0.8, planned: true, labelAt: [330, 350] }),
+      rel(veh, "r", maint, "l", ["zeroOrOne", "zeroOrMany"], "maintained (planned)", { planned: true, labelAt: [307, 420] }),
+      rel(item, "l", maint, "r", ["zeroOrOne", "zeroOrMany"], "maintained", { labelAt: [652, 420] }),
     ],
   };
 })();

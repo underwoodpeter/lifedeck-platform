@@ -67,6 +67,7 @@ test("architecture: every page and diagram, both colour schemes, captions with s
   // The landing page: principles first, the founder and architect, the context diagram before the status legend, the vocabulary, downloads.
   for (const h of ["Owner sovereignty", "Intelligence separate from authority", "Evidence-based learning", "Model independence", "Data integrity and recovery"]) assert.ok(overview.includes(`>${h}</h3>`), h);
   assert.match(overview, /Peter Underwood — Founder and Architect of LifeDeck/);
+  assert.ok(overview.indexOf("Personal intelligence should belong to the individual.") > 0 && overview.indexOf("Personal intelligence should belong to the individual.") < overview.indexOf("Founder and Architect"), "the quote comes before the founder's name");
   assert.ok(overview.indexOf("context.dark.svg") < overview.indexOf("How to read the status"), "the context diagram comes before the status legend");
   for (const c of ["Owner Sovereignty", "Evidence Firewall", "Authority Boundary", "Governed Execution", "Model Independence", "Erasure Integrity", "Owner-Controlled Publication"]) assert.ok(overview.includes(`<strong>${c}</strong>`), c);
   assert.match(overview, /isn't a commercial product or service, it holds no formal certification, and no provider whose services it uses has reviewed or endorsed it/);
