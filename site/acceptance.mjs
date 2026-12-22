@@ -59,13 +59,18 @@ async function run(engine, view) {
       await page.goto(base, { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
       await Promise.all([page.waitForURL(/\/security\/$/), page.getByRole("link", { name: "Security", exact: true }).first().click()]);
       rec(engine, `${view}/${scheme}`, "clicking Security opens /security/", new URL(page.url()).pathname === "/security/");
+      // The redirect target: production's own Location header; the local server follows redirects to the
+      // primary name on itself and keeps the function's real Location in X-Function-Location.
+      const live = !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(base), target = r => live ? r.headers()["location"] : r.headers()["x-function-location"];
       const bare = await ctx.request.get(base.replace(/\/$/, "") + "/principles", { maxRedirects: 0 });
       await page.goto(base.replace(/\/$/, "") + "/principles", { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
-      rec(engine, `${view}/${scheme}`, "/principles redirects to /principles/", bare.status() === 301 && bare.headers()["x-function-location"] === "https://lifedeckai.org/principles/" && new URL(page.url()).pathname === "/principles/");
-      const www = await ctx.request.get(base.replace(/\/$/, "") + "/security/", { maxRedirects: 0, headers: { "x-test-host": "www.lifedeckai.org" } });
+      rec(engine, `${view}/${scheme}`, "/principles redirects to /principles/", bare.status() === 301 && target(bare) === "https://lifedeckai.org/principles/" && new URL(page.url()).pathname === "/principles/");
+      // Live, the www name itself is requested; locally the server is told which name was asked for.
+      const www = live ? await ctx.request.get("https://www.lifedeckai.org/security/", { maxRedirects: 0 })
+        : await ctx.request.get(base.replace(/\/$/, "") + "/security/", { maxRedirects: 0, headers: { "x-test-host": "www.lifedeckai.org" } });
       const away = await ctx.request.get(base.replace(/\/$/, "") + "//evil", { maxRedirects: 0 });
-      rec(engine, `${view}/${scheme}`, "www redirects to the primary name; no path redirects off-site", www.status() === 301 && www.headers()["x-function-location"] === "https://lifedeckai.org/security/"
-        && away.status() === 301 && away.headers()["x-function-location"] === "https://lifedeckai.org//evil/");
+      rec(engine, `${view}/${scheme}`, "www redirects to the primary name; no path redirects off-site", www.status() === 301 && target(www) === "https://lifedeckai.org/security/"
+        && away.status() === 301 && target(away) === "https://lifedeckai.org//evil/");
       const missing = await ctx.request.get(base.replace(/\/$/, "") + "/no-such-page/");
       await page.goto(base.replace(/\/$/, "") + "/no-such-page/", { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
       rec(engine, `${view}/${scheme}`, "an unknown page (/no-such-page/) is a 404 page", missing.status() === 404 && /Page not found/.test(await page.locator("h1").innerText()));

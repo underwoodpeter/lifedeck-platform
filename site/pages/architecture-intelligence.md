@@ -15,14 +15,14 @@ LifeDeck's intelligence is built to stay subordinate to its owner. Proposals wai
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): the Inbox, safety guard, decision journal, Evidence Firewall, rules and governed execution in shadow. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/authority.svg) · [dark](/architecture/diagrams/authority.dark.svg).*
 
 **Text description.**
-- **Proposals, not changes:** information from companion sources becomes an Inbox proposal, never a change.
+- **Proposals, not changes:** information from companion sources becomes an Inbox proposal. It changes nothing until the owner decides, or until the owner has switched on automatic handling for that kind of routine item.
 - **The safety guard:** a deterministic guard keeps anything about safety, security, money or required action in front of the owner.
 - **The owner's decisions:** the owner approves, rejects or undoes. Each decision runs under a lock and is recorded permanently in the decision journal.
 - **Evidence for learning:** only those explicit owner decisions count. The Evidence Firewall excludes automatic outcomes and model output.
 - **Rules:** from that evidence, a miner proposes rules, which stay suggestions until the owner approves them.
 - **Execution:** governed execution of approved rules runs in shadow only. It records what it would have done and executes nothing. Live execution is planned and needs its own approval.
 
-**What this does not claim:** nothing in LifeDeck acts on the owner's behalf today. Governed execution is experimental and shadow-only.
+**What this does not claim:** governed execution of rules acts on nothing today; it is experimental and shadow-only. Separately, the owner can switch on automatic handling for specific kinds of routine Inbox items that match their own earlier decisions. A master switch stops it, every action is journaled and can be undone, its outcomes are never evidence, and safety, security, action-required and financial items are never handled automatically.
 
 **The principle in depth:** [the Evidence Firewall](/architecture/evidence-firewall/).
 
@@ -35,7 +35,7 @@ LifeDeck's intelligence is built to stay subordinate to its owner. Proposals wai
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): the model layer, model settings, evaluation datasets and masking. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/models.svg) · [dark](/architecture/diagrams/models.dark.svg).*
 
 **Text description.**
-- **One model layer:** every AI task (review, extraction, questions) calls one model layer. It uses Amazon Bedrock's model-neutral Converse API through the owner's own AWS account, so any listed model can take any task.
+- **One model layer:** every AI task (review, extraction, questions) calls one model layer. It uses Amazon Bedrock's model-neutral Converse API through the owner's own AWS account, so any listed model can take any task. v0.1.0 uses Bedrock's US cross-region inference profiles, so a request may be processed in another AWS Region in the United States.
 - **The owner chooses:** which model runs each task is the owner's setting.
 - **Shadow comparison:** a shadow model can answer the same requests for comparison, without its answers being used.
 - **Evaluation:** datasets with frozen versions and held-out cases measure models before a change.

@@ -13,7 +13,7 @@ It is built on four commitments:
 
 - **Individual ownership.** Your records, your accumulated knowledge and the decisions you have taught it belong to you, and stay exportable, recoverable and transferable.
 - **Privacy.** Each instance runs in its owner's own AWS account. There is no LifeDeck service in between, and no one else holds a copy.
-- **Data sovereignty.** Your data, compute and keys stay in your account, under your control, in the region you choose.
+- **Data sovereignty.** Your data, compute and keys stay in your account, under your control, stored in the region you choose.
 - **Model independence.** AI models sit behind one model-neutral layer. Any listed model can take any task, models can be compared before they are trusted, and none is essential to keeping what LifeDeck has learned.
 
 ## What it is, and what it is not

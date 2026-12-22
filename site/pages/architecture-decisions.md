@@ -63,7 +63,7 @@ Each decision below records the choice, the alternatives considered, why the cho
 
 ## DD-04: Proposals, not actions
 
-- **Decision:** information from outside (a companion mail agent, an import, an agent) becomes a proposal in the Inbox, never a change by itself. A deterministic safety guard keeps safety, security, money and required action in front of the owner. Every decision is journaled with who made it and under what authority.
+- **Decision:** information from outside (a companion mail agent, an import, an agent) becomes a proposal in the Inbox, never a change by itself: it changes only by the owner's decision, or by automatic handling the owner has switched on for that kind of routine item, journaled and undoable. A deterministic safety guard keeps safety, security, money and required action in front of the owner. Every decision is journaled with who made it and under what authority.
 - **Alternatives:** applying confident extractions automatically.
 - **Why:**
   - extraction from email is fallible and email is untrusted input;
@@ -91,7 +91,7 @@ Each decision below records the choice, the alternatives considered, why the cho
   - shadow results show how a rule behaves on real input before it can act;
   - controls, exclusions and limits can be tested without consequences.
 - **Trade-offs:** automation arrives later, and the owner reviews shadow reports.
-- **Status:** experimental, shadow only. Nothing executes on the owner's behalf today.
+- **Status:** experimental, shadow only: governed execution of rules executes nothing today. Owner-enabled automatic handling of routine Inbox items is separate (see DD-04).
 
 ## DD-07: Model independence
 
