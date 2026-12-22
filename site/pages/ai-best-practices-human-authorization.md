@@ -28,9 +28,25 @@ Separate the system into four independent responsibilities:
 - **Intelligence:** the agent determines what operation is needed.
 - **Authorization:** a human or explicitly delegated policy determines whether the operation is permitted.
 - **Execution:** a controlled execution boundary independently verifies authorization and performs the operation.
-- **Accountability:** the request, authorization and resulting outcome are recorded.
+- **Accountability:** requests, authorization decisions, execution attempts and outcomes are recorded, including rejected requests, expired approvals and failed executions.
 
 An agent should not acquire additional authority merely because it can generate or describe an operation.
+
+![Human authorization of AI agents: the proposed pattern separates intelligence, authorization and execution, with accountability (requests, decisions, execution attempts and outcomes) spanning all three, and the target invariant that no authorized execution path may bypass independent authorization; below it, LifeDeck Admin's Remote Operations, in development, with experimental agent requests, signed approvals and unprivileged execution that is consent rather than enforcement, an audit log that is evidence rather than proof, and enforced privileged execution planned.](/architecture/diagrams/pattern-human-authorization.svg)
+
+*Source: the pattern as defined on this page and in [AI Best Practices](/ai-best-practices/) (website `76bfcef`, 22 December 2026); the lower part is LifeDeck Admin's Remote Operations, in development, source not yet public. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/pattern-human-authorization.svg) · [dark](/architecture/diagrams/pattern-human-authorization.dark.svg).*
+
+**Text description.** The upper part is the proposed reference architecture:
+- **Intelligence:** an AI agent determines what operation is needed and requests it.
+- **Authorization:** a human, or an explicitly delegated policy, decides whether that exact operation is permitted.
+- **Execution:** a controlled execution boundary verifies the authorization independently before it acts.
+- **Accountability,** spanning all three: requests, authorization decisions, execution attempts and outcomes are recorded, including rejected requests, expired approvals and failed executions.
+
+**Target invariant:** no authorized execution path may bypass independent authorization. Material changes to an approved operation require renewed authorization. This is what the architecture requires; the experimental implementation below doesn't guarantee it yet.
+
+The lower part shows how far LifeDeck Admin's Remote Operations goes today:
+- **Experimental:** agent requests, approvals signed on the owner's phone after Face ID, and unprivileged execution. Approval there is consent and visibility, not an enforced boundary, because the agent runs as the same user; for the same reason, the audit log is evidence, not proof.
+- **Planned:** independently enforced execution of explicitly registered privileged operations.
 
 ## Evidence-bound authorization
 
@@ -74,11 +90,20 @@ The underlying principle remains consistent: the ability to reason about an oper
 
 ## LifeDeck as a reference implementation
 
-LifeDeck Admin's Remote Operations module explores this pattern through remote command execution and human approval of AI-generated requests.
+LifeDeck Admin's Remote Operations module (in development; source not yet public) explores this pattern through remote command execution and human approval of AI-generated requests.
 
 Its initial implementation supports unprivileged operations and signed approvals. Where an agent already possesses equivalent operating-system privileges, human approval provides workflow consent and visibility rather than an independently enforced security boundary.
 
 A subsequent implementation phase is intended to introduce independently enforced authorization for explicitly registered privileged operations.
+
+**The pattern and the implementation, side by side:**
+
+| The pattern requires | LifeDeck Admin today |
+|---|---|
+| Authorization bound to the exact operation, target, identity, context, scope and a unique request | Implemented in the signed approval (experimental) |
+| Renewed authorization for material changes | The operation is re-checked before it runs, and refused if it changed (experimental) |
+| An execution boundary that enforces authorization independently | **Not yet:** unprivileged runs happen in the agent's own user account. Enforced privileged execution is planned |
+| A trustworthy record | An audit log the agent's user account could edit: evidence, not proof |
 
 The objective is to allow AI agents to remain productive while preserving meaningful human control over consequential actions.
 

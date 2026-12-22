@@ -13,6 +13,7 @@
 //   context      outside LifeDeck (people, devices, providers, companion projects)
 
 import { dataDiagrams } from "./data-diagrams.mjs";
+import { patternDiagrams } from "./pattern-diagrams.mjs";
 export const SOURCE = { repository: "lifedeck-platform", release: "v0.1.0", commit: "5822b9f", date: "2026-12-13" };
 export const REVIEWED = "2026-12-22";
 
@@ -244,6 +245,7 @@ export const diagrams = [
     notes: [{ x: 650, y: 470, text: "Conceptual: the parts shown are implemented;", anchor: "start" }, { x: 650, y: 488, text: "the drawing simplifies their flow.", anchor: "start" }],
   },
   ...dataDiagrams,
+  ...patternDiagrams,
 ];
 
 // ── Rendering ────────────────────────────────────────────────────────────────
