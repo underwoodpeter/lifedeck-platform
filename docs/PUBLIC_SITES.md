@@ -138,81 +138,105 @@ Neither site touches the general demo or LifeDeck production.
 
 ## Statistics
 
-Daily visit statistics for both sites, from CloudFront's own request records. **No script, cookie, fingerprint or third-party request is added to either site, and neither site stack, nor either site's roles, changes.** A separate stack, `LifeDeckSiteStatsStack` (`cdk/lib/site-stats-stack.ts`), is deployed by the administrator with `tools/deploy-site-stats.sh`. It exists only when the private configuration names the distributions:
+Daily visit statistics for both sites, from CloudFront's own request records. **No script, cookie, fingerprint or third-party request is added to either site, and neither site stack, nor either site's roles, nor the demo's content changes.** A separate stack, `LifeDeckSiteStatsStack` (`cdk/lib/site-stats-stack.ts`), is deployed by the administrator with `tools/deploy-site-stats.sh`. It exists only when the private configuration names the distributions:
 
 ```
 "web": { …, "siteStats": { "distributionIds": { "website": "E…", "competition-demo": "E…" }, "rawRetentionDays": 3 } }
 ```
 
-**What CloudFront records** (standard logs v2, JSON; the field list is explicit, because the default includes the network address, query string and cookies):
-- **Recorded:** `date`, `time`, `x-host-header`, `cs-method`, `cs-uri-stem`, `sc-status`, `sc-bytes`, `sc-content-type`, `sc-range-start`, `x-edge-location`, `c-country`, `asn`, `cs(Referer)`, `cs(User-Agent)`.
-- **Never recorded:** `c-ip`, `cs-uri-query`, `cs(Cookie)`, `x-forwarded-for`, `c-port`, request and connection ids, function log data, TLS details. `tools/check-site-stats-template.mjs` refuses a template that names any of them.
+**What CloudFront records** (standard logs v2, JSON). The field list is explicit, because the default includes the network address, query string and cookies. Each recorded field serves an approved metric:
+
+| Field | Metric |
+|---|---|
+| `date`, `time` | days |
+| `x-host-header` | which site name |
+| `cs-method`, `cs-uri-stem`, `sc-status`, `sc-bytes`, `sc-content-type`, `sc-range-start` | page views, downloads, errors |
+| `c-country` | approximate geography |
+| `cs(User-Agent)` | bot and device classes |
+
+**Never recorded:**
+- `c-ip`, `asn` (network operator), `x-edge-location`;
+- `cs(Referer)`: CloudFront logs the full referring URL, and origin-only can't be assured, so referral sources are **not** collected;
+- `cs-uri-query`, `cs(Cookie)`, `x-forwarded-for`, `c-port`;
+- request and connection ids, function log data, TLS details.
+
+`tools/check-site-stats-template.mjs` refuses a template that names any of them.
 
 **Where it goes and for how long:**
 
 | Data | Where | Kept | Who can read it |
 |---|---|---|---|
-| Raw records | `lifedeck-site-logs-<account>`, under `<DistributionId>/<yyyy>/<MM>/<dd>/<HH>/` | **3 days** (lifecycle; unversioned, so expiry deletes) | The aggregator's role and the administrator role only (bucket policy denies everyone else). Private, SSE-S3, TLS only |
-| Daily totals | `lifedeck-site-stats-<account>/daily/<site>/<YYYY-MM-DD>.json` | Kept (lifetime statistics); older versions of a rewritten day 30 days | The administrator; the future LifeDeck dashboard gets read-only access to `daily/*` in its own release |
+| Raw records | `lifedeck-site-logs-<account>`, under `<DistributionId>/<yyyy>/<MM>/<dd>/<HH>/` (possibly below CloudFront's own `AWSLogs/<account>/` prefix) | An S3 lifecycle rule expires them **3 days** after creation. S3 removes expired objects asynchronously, so removal may complete somewhat later. The bucket is unversioned, so expiry leaves no older version | The aggregator's role and the administrator role only (bucket policy denies everyone else). Private, SSE-S3, TLS only |
+| Daily totals | `lifedeck-site-stats-<account>/daily/<site>/<YYYY-MM-DD>.json` | Kept (lifetime statistics); older versions of a rewritten day 30 days | The administrator. The future LifeDeck dashboard gets read-only access to `daily/*` in its own release |
 | Aggregator logs | `/lifedeck/site-stats-aggregator` | 30 days | The administrator. Counts per run only, never a record |
 
-**What the totals hold** (`lifedeck.site-stats.daily/1`, `cdk/lib/site-stats/aggregate.js`), per site and UTC day:
+**What the totals hold** (`lifedeck.site-stats.daily/2`, `cdk/lib/site-stats/aggregate.js`), per site and UTC day:
 - requests and bytes;
-- **page views:** a GET of a page answered 200 or 304, not from a bot. Website: a path ending in `/` or `.html`. Demo: `/` or `/index.html`;
-- pages (normalized paths only);
+- **page views:** a GET of one of the site's **known pages**, answered 200 or 304, not from a bot. The website's pages are taken from its own build at synthesis; the demo's page is `/` (`/index.html`);
+- views per known page;
 - **downloads:** the site's own files listed under *downloads* in `site/resources.json`. A GET answered 200, or 206 starting at byte 0, counts as a download start;
-- **referrers:** groups (direct, internal, search, social, GitHub, other) and up to 50 referring site names. Never a URL;
-- **countries:** as CloudFront derives them (approximate). The address itself is never logged;
-- edge locations;
+- **countries,** as CloudFront derives them (approximate);
 - **devices:** phone, tablet or computer;
-- **bot classes:** monitoring, AI crawler, search crawler, other bot, tool, probe, likely automated (a browser from a hosting network, reported but not subtracted);
-- status codes, and up to 20 paths that answered 404 (scanner probes grouped);
-- the requested host name.
+- **bot classes:** monitoring, AI crawler, search crawler, other bot, tool, probe;
+- status codes;
+- **404s,** counted as scanner probes or other. **No 404 path is stored**;
+- the requested host name, if it is one of the site's own (otherwise "(other)").
 
-**No visitor count** is made in this phase: without the network address there is no honest estimate, and none is presented.
+**No other request path ever reaches the totals,** so an arbitrary or personal path can't. No visitor count and no referral sources are made in this phase.
 
 **The aggregator:**
 - one Lambda (Node.js 24, inline code, the SDK only), hourly at :17;
-- reserved concurrency 1, so runs never overlap;
-- recomputes today and yesterday for each site from the raw records, and marks yesterday final.
+- reserved concurrency 1, so runs never overlap.
 
 Its role may only:
 - `s3:GetObject` and `s3:ListBucket` on the raw bucket;
-- `s3:PutObject` on `daily/*`;
+- `s3:PutObject` and `s3:GetObject` on `daily/*` (it reads a stored day before replacing it);
 - write its own log group.
+
+**Completeness rules:**
+- Only today and yesterday are ever written. Older days are never touched, because their raw records may be expiring.
+- A day is read from its own delivery folders and the next day's (late records), keeping only records dated that day.
+- A stored day is replaced only by input with at least as many objects and records, and different content. Otherwise it is kept, so an interrupted, partial or expiring input never shrinks a day.
+- Yesterday becomes final at the first run at or after 22:00 UTC, and a final day is never rewritten.
+- Objects with identical content (same ETag) are read once.
+- A listing or read error writes nothing for that site and day, and the run reports failure (EventBridge retries twice).
+- Duplicate log lines in *different* objects can't be detected without request ids, which are deliberately not logged, so counts may rarely include a duplicated delivery.
 
 **Log delivery:**
 - one delivery source per distribution (`lifedeck-<site>-stats`), one S3 delivery destination;
-- the raw bucket accepts `s3:PutObject` from `delivery.logs.amazonaws.com` only for this account and these delivery sources (the same conditions as the earlier demo's working delivery);
-- creating a source needs the administrator's `logs:PutDeliverySource`, `PutDeliveryDestination` and `CreateDelivery`, and `cloudfront:AllowVendedLogDeliveryForResource` on the two distributions.
+- the raw bucket accepts `s3:PutObject` from `delivery.logs.amazonaws.com` only for this account and these two delivery sources, the same conditions as the earlier demo's working delivery;
+- creating the sources needs the administrator's `logs:PutDeliverySource`, `PutDeliveryDestination` and `CreateDelivery`, and `cloudfront:AllowVendedLogDeliveryForResource` on the two distributions.
 
 **Budget:** the stack's resources are tagged `lifedeck:site=site-stats`, and `LifeDeckWebAccessStack`'s public-sites budget includes that tag. That is a one-line change, deployed with it.
 
-**Estimated monthly cost** (us-east-1, at the sites' present traffic: thousands to tens of thousands of requests, about 0.5 KB per record):
+**Estimated monthly cost** (us-east-1, at present traffic: thousands to tens of thousands of requests, about 0.3 KB per record):
 
 | Item | Estimate |
 |---|---|
 | CloudWatch vended-log delivery to S3 (about US$0.25/GB) | < US$0.02 |
-| S3 storage and requests (raw kept 3 days; tiny daily files) | < US$0.02 |
-| Lambda (720 runs × ~1 s × 256 MB) | free tier; otherwise < US$0.01 |
-| EventBridge schedule, CloudWatch Logs | < US$0.05 |
-| **Total** | **about US$0.10 a month or less**, growing roughly with requests; a crawler storm costs about US$0.25 per GB of records |
+| S3 storage and requests | < US$0.02 |
+| Lambda | free tier; otherwise < US$0.01 |
+| EventBridge, CloudWatch Logs | < US$0.05 |
+| **Total** | **about US$0.10 a month or less** |
 
 **Deployment (administrator, after approval):**
-1. Publish the revised security page first (a website release, `site-v0.1.10`), so the statement is true before logging starts.
+1. Publish the revised security page first (`site-v0.1.10`).
 2. Add `web.siteStats` to the private configuration.
-3. Run `aws_guard.py run production-admin -- tools/deploy-site-stats.sh plan` (needs a clean checkout and `LIFEDECK_CONFIG_DIR`). It synthesizes, refuses a template that isn't as described here, and prints the change set. Then `… execute <name>`.
-4. Deploy `LifeDeckWebAccessStack` for the budget tag (administrator, as for its other changes).
-5. Run `tools/deploy-site-stats.sh verify`: the two deliveries and their fields, the 3-day rule, the unversioned raw bucket, raw objects arriving, and the first daily files after the next :17.
+3. Run `aws_guard.py run production-admin -- tools/deploy-site-stats.sh plan` (clean checkout, `LIFEDECK_CONFIG_DIR`). It refuses a template that isn't as described here, and prints the change set. Then `… execute <name>`.
+4. Deploy `LifeDeckWebAccessStack` for the budget tag.
+5. Run `tools/deploy-site-stats.sh verify`:
+   - the two deliveries and their exact fields;
+   - the 3-day rule and the unversioned raw bucket;
+   - raw objects arriving, and their actual keys (fields) checked against the list above;
+   - the first daily files after the next :17.
 
 **Rollback:**
-- `tools/deploy-site-stats.sh disable` deletes the two log deliveries: logging stops at once, nothing on either site changes, and the stack is left drifted until it is deleted or redeployed.
+- `tools/deploy-site-stats.sh disable` deletes the two log deliveries: logging stops at once, nothing on either site changes, and the stack is left drifted until deleted or redeployed.
 - `… delete` removes the stack. The two buckets are retained; empty and delete them by hand if the totals aren't wanted.
 - Revert the security page with the next website release.
 
 **Tests:** `node --test tools/test_site_stats.mjs` covers:
-- the aggregator on synthetic records;
-- the hourly handler against a stub S3;
+- the counting on synthetic records, with no personal or arbitrary path, browser string, referrer or edge location in the totals;
+- idempotency, late records, an interrupted run, duplicate objects, day boundaries, expiring input and final days;
 - the stack synthesized and checked;
 - the checker refusing weakened templates.
-

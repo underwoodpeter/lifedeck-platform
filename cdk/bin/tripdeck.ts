@@ -70,9 +70,14 @@ if (config.web) {
     const resources = JSON.parse(fs.readFileSync(path.join(__dirname, "../../site/resources.json"), "utf8"));
     const downloads = (resources.resources || [])
       .filter((r: { category?: string; url?: string }) => r.category === "downloads" && String(r.url || "").startsWith("/")).map((r: { url: string }) => r.url);
+    // The website's pages, from its own build (each index.html → its directory path); the demo's one page.
+    // Only these paths (and the listed downloads) are ever stored in the daily totals.
+    require("child_process").execFileSync(process.execPath, [path.join(__dirname, "../../site/build.mjs")], { stdio: "ignore" });
+    const dist = path.join(__dirname, "../../site/dist"), pages: string[] = [];
+    (function walk(d: string) { for (const n of fs.readdirSync(d)) { const q = path.join(d, n); if (fs.statSync(q).isDirectory()) walk(q); else if (n === "index.html") pages.push(`/${path.relative(dist, path.dirname(q))}/`.replace(/\/+/g, "/")); } })(dist);
     const statsSites = [
-      ...(st.distributionIds.website ? [{ site: "website", distributionId: st.distributionIds.website, kind: "website" as const, hosts: sites[0].domainNames, downloads }] : []),
-      ...(st.distributionIds["competition-demo"] ? [{ site: "competition-demo", distributionId: st.distributionIds["competition-demo"], kind: "spa" as const, hosts: sites[1].domainNames }] : []),
+      ...(st.distributionIds.website ? [{ site: "website", distributionId: st.distributionIds.website, pages: pages.sort(), hosts: sites[0].domainNames, downloads }] : []),
+      ...(st.distributionIds["competition-demo"] ? [{ site: "competition-demo", distributionId: st.distributionIds["competition-demo"], pages: ["/", "/index.html"], hosts: sites[1].domainNames }] : []),
     ];
     new SiteStatsStack(app, "LifeDeckSiteStatsStack", { ...standalone, sites: statsSites, adminRoleArn: w.adminRoleArn, rawRetentionDays: st.rawRetentionDays,
       description: "LifeDeck public sites: statistics from CloudFront's request logs (reduced fields, raw records kept a few days, daily counts only)" });

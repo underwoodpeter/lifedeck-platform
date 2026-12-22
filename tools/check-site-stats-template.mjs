@@ -12,9 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const ALLOWED_FIELDS = ["date", "time", "x-host-header", "cs-method", "cs-uri-stem", "sc-status", "sc-bytes", "sc-content-type", "sc-range-start",
-  "x-edge-location", "c-country", "asn", "cs(Referer)", "cs(User-Agent)"];
-export const FORBIDDEN_FIELDS = ["c-ip", "cs-uri-query", "cs(Cookie)", "x-forwarded-for", "c-port", "x-edge-request-id", "connection-id",
-  "viewer-request-log-data", "viewer-response-log-data", "cmcd-session-id", "ssl-cipher", "distribution-tenant-id"];
+  "c-country", "cs(User-Agent)"];
+export const FORBIDDEN_FIELDS = ["c-ip", "cs-uri-query", "cs(Cookie)", "cs(Referer)", "asn", "x-edge-location", "x-forwarded-for", "c-port", "x-edge-request-id",
+  "connection-id", "viewer-request-log-data", "viewer-response-log-data", "cmcd-session-id", "ssl-cipher", "distribution-tenant-id", "s-ip"];
 const TYPES = new Set(["AWS::S3::Bucket", "AWS::S3::BucketPolicy", "AWS::IAM::Role", "AWS::IAM::Policy", "AWS::Lambda::Function", "AWS::Lambda::Permission",
   "AWS::Logs::LogGroup", "AWS::Events::Rule", "AWS::Logs::DeliverySource", "AWS::Logs::DeliveryDestination", "AWS::Logs::Delivery"]);
 
@@ -35,8 +35,9 @@ export function check(template) {
     if (v.Properties.S3SuffixPath !== "{DistributionId}/{yyyy}/{MM}/{dd}/{HH}") problems.push(`${k}: unexpected suffix path`);
   }
   for (const [k, v] of of("AWS::Logs::DeliverySource")) {
-    if (v.Properties.LogType !== "ACCESS_LOGS" || !/^arn:aws:cloudfront::/.test(JSON.stringify(v.Properties.ResourceArn).replace(/"/g, "").replace(/\{"Fn::Join".*$/, "arn:aws:cloudfront::")))
-      problems.push(`${k}: not a CloudFront access-log source`);
+    const arn = JSON.stringify(v.Properties.ResourceArn);       // a string, or a join when the account is a CloudFormation value
+    if (v.Properties.LogType !== "ACCESS_LOGS" || !arn.includes("arn:aws:cloudfront::") || !/:distribution\/E[A-Z0-9]{8,20}/.test(arn))
+      problems.push(`${k}: not a CloudFront distribution access-log source`);
   }
   // Buckets
   const buckets = of("AWS::S3::Bucket");
@@ -66,6 +67,7 @@ export function check(template) {
     for (const a of [].concat(s.Action)) if (!allowed.has(a)) problems.push(`${k}: action ${a} is not allowed`);
     if (s.Resource === "*" || [].concat(s.Resource).includes("*")) problems.push(`${k}: a wildcard resource`);
     if ([].concat(s.Action).includes("s3:PutObject") && !JSON.stringify(s.Resource).includes("daily/*")) problems.push(`${k}: writes outside daily/`);
+    if ([].concat(s.Action).includes("s3:DeleteObject")) problems.push(`${k}: may delete objects`);
   }
   for (const [k, v] of of("AWS::IAM::Role")) if ((v.Properties.ManagedPolicyArns || []).length) problems.push(`${k}: managed policies attached`);
   return problems;
