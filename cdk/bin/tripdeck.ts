@@ -5,6 +5,7 @@ import * as path from "path";
 import { TripdeckStack } from "../lib/tripdeck-stack";
 import { LifeDeckDemoStack } from "../lib/demo-stack";
 import { WebAccessStack } from "../lib/web-access-stack";
+import { SiteStatsStack } from "../lib/site-stats-stack";
 
 // Owner details and optional extras live in cdk/config.json (gitignored) --
 // copy config.example.json to start -- or, for a deployment kept outside the
@@ -61,7 +62,22 @@ if (config.web) {
     description: "LifeDeck OpenClaw Challenge demo: static site, synthetic data, browser only",
     isolated: { domainNames: sites[1].domainNames, certificateArn: certificateArn("competition-demo"), ...zone, spa: true,
       contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+  // Statistics from CloudFront's own request logs (docs/PUBLIC_SITES.md → Statistics): only when the
+  // private configuration names the distributions ("siteStats": { "distributionIds": { "website": "E…",
+  // "competition-demo": "E…" }, "rawRetentionDays": 3 }). Downloads are the site's own /… files in site/resources.json.
+  const st = w.siteStats;
+  if (st?.distributionIds) {
+    const resources = JSON.parse(fs.readFileSync(path.join(__dirname, "../../site/resources.json"), "utf8"));
+    const downloads = (resources.resources || [])
+      .filter((r: { category?: string; url?: string }) => r.category === "downloads" && String(r.url || "").startsWith("/")).map((r: { url: string }) => r.url);
+    const statsSites = [
+      ...(st.distributionIds.website ? [{ site: "website", distributionId: st.distributionIds.website, kind: "website" as const, hosts: sites[0].domainNames, downloads }] : []),
+      ...(st.distributionIds["competition-demo"] ? [{ site: "competition-demo", distributionId: st.distributionIds["competition-demo"], kind: "spa" as const, hosts: sites[1].domainNames }] : []),
+    ];
+    new SiteStatsStack(app, "LifeDeckSiteStatsStack", { ...standalone, sites: statsSites, adminRoleArn: w.adminRoleArn, rawRetentionDays: st.rawRetentionDays,
+      description: "LifeDeck public sites: statistics from CloudFront's request logs (reduced fields, raw records kept a few days, daily counts only)" });
+  }
   new WebAccessStack(app, "LifeDeckWebAccessStack", { ...standalone, sites, hostedZoneId: w.hostedZoneId, hostedZoneName: w.domain,
-    adminRoleArn: w.adminRoleArn, acmKmsKeyArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5,
+    adminRoleArn: w.adminRoleArn, acmKmsKeyArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5, extraBudgetSites: st?.distributionIds ? ["site-stats"] : [],
     description: "LifeDeck public sites: per-site certificates and deployment roles (each scoped to its own stack) and a budget" });
 }

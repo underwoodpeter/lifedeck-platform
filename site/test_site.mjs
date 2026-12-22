@@ -74,7 +74,11 @@ test("the security page states the release it describes and its known limitation
   assert.match(s, /Guests in v0\.1\.0 can read everything/);
   assert.match(s, /known limitation/);
   assert.match(s, /calendar subscription URL/);
-  assert.match(s, /No cookies, no analytics, no tracking/);
+  assert.match(s, /No cookies, no tracking scripts, no third parties/);
+  // The visit statistics are described as collected (docs/PUBLIC_SITES.md → Statistics): what is and isn't recorded, and for how long.
+  assert.match(s, /network address, query strings and cookies are never recorded/);
+  assert.match(s, /deleted after three days/);
+  assert.doesNotMatch(s, /keeps no access logs/);
   // Private vulnerability reporting is enabled on the repository (2026-12-20); the page sends reports there, never to a public issue.
   assert.match(s, /github\.com\/underwoodpeter\/lifedeck-platform\/security\/advisories\/new/);
   assert.ok(!/asking for a private contact/.test(s), "no public-issue route for vulnerability details");
