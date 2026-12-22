@@ -78,6 +78,11 @@ export class SiteStatsStack extends cdk.Stack {
     role.addToPolicy(new iam.PolicyStatement({ sid: "WriteDailyCounts", actions: ["s3:PutObject"], resources: [stats.arnForObjects("daily/*")] }));
     // Reads a stored day before replacing it, so a day is never replaced by one built from less input.
     role.addToPolicy(new iam.PolicyStatement({ sid: "ReadDailyCounts", actions: ["s3:GetObject"], resources: [stats.arnForObjects("daily/*")] }));
+    // Without list permission S3 answers a read of a day not yet written with AccessDenied, not
+    // NoSuchKey (found on the first run, 2026-12-22), so the aggregator couldn't tell "new day" from
+    // a real refusal and wrote nothing. Listing is limited to daily/.
+    role.addToPolicy(new iam.PolicyStatement({ sid: "ListDailyCounts", actions: ["s3:ListBucket"], resources: [stats.bucketArn],
+      conditions: { StringLike: { "s3:prefix": ["daily/*"] } } }));
     role.addToPolicy(new iam.PolicyStatement({ sid: "OwnLogs", actions: ["logs:CreateLogStream", "logs:PutLogEvents"], resources: [`${fnLogs.logGroupArn}:*`] }));
     const fn = new lambda.Function(this, "Aggregator", {
       functionName: "lifedeck-site-stats-aggregator",

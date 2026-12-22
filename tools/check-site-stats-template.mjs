@@ -68,6 +68,8 @@ export function check(template) {
     if (s.Resource === "*" || [].concat(s.Resource).includes("*")) problems.push(`${k}: a wildcard resource`);
     if ([].concat(s.Action).includes("s3:PutObject") && !JSON.stringify(s.Resource).includes("daily/*")) problems.push(`${k}: writes outside daily/`);
     if ([].concat(s.Action).includes("s3:DeleteObject")) problems.push(`${k}: may delete objects`);
+    if ([].concat(s.Action).includes("s3:ListBucket") && JSON.stringify(s.Resource).includes("DailyStats") && JSON.stringify(s.Condition?.StringLike?.["s3:prefix"]) !== '["daily/*"]')
+      problems.push(`${k}: lists the counts bucket beyond daily/`);
   }
   for (const [k, v] of of("AWS::IAM::Role")) if ((v.Properties.ManagedPolicyArns || []).length) problems.push(`${k}: managed policies attached`);
   return problems;
