@@ -21,6 +21,7 @@ Each site is built, planned, deployed, updated, rolled back and deleted on its o
   - visit statistics from CloudFront's own request records only, with a reduced field set (no network address, query string or cookie), raw records deleted after three days, daily totals kept (see *Statistics* below). The security page says so.
 - **The demo's state:** `site/site.json` `"demo"` is `"coming-soon"` until the demo is deployed and has passed live acceptance. Until then every page shows "Interactive demo — coming soon" and neither names nor links `demo.lifedeckai.org`. Setting it to `"live"` is a website release of its own. It is `"live"` from `site-v0.1.6` (2026-12-21), after the demo passed live acceptance.
 - **Versioning:** `site/site.json` holds the version. A release is an annotated `site-vX.Y.Z` tag, and only a tag is published.
+- **Release order:** merge the release's pull request first, with CI passed, then tag the merged commit on `main`, then publish from the tag. The public-clone gate refuses to push a tag whose commit isn't on `main` with the `ci` check passed (`release.js release-tag`; incident 2026-12-22, `site-v0.1.10` was tagged before its pull request and is kept as published: its tree equals `main`'s `fb08560`).
 - **Checks:**
   - `node --test site/test_site.mjs`: the renderer's safety and built links; no active or third-party content; the positioning statements and the security page's stated limitations and reporting route; the disclosure patterns; frozen records.
   - `node --test site/test_viewer_request.mjs`: the CloudFront Function (below).
@@ -198,6 +199,8 @@ Its role may only:
 - A day is read from its own delivery folders and the next day's (late records), keeping only records dated that day.
 - A stored day is replaced only by input with at least as many objects and records, and different content. Otherwise it is kept, so an interrupted, partial or expiring input never shrinks a day.
 - Yesterday becomes final at the first run at or after 22:00 UTC, and a final day is never rewritten.
+- **Totals are provisional until final.** Today's file, and yesterday's before 22:00 UTC, are marked `"final": false` and may still grow.
+- **Exceptionally late records may not be counted.** A record CloudFront delivers after its day has become final (about 46 hours after the day began), or into a folder later than the next day's, isn't added to that day. Its day's totals stay as finalized.
 - Objects with identical content (same ETag) are read once.
 - A listing or read error writes nothing for that site and day, and the run reports failure (EventBridge retries twice).
 - Duplicate log lines in *different* objects can't be detected without request ids, which are deliberately not logged, so counts may rarely include a duplicated delivery.
@@ -218,6 +221,8 @@ Its role may only:
 | Lambda | free tier; otherwise < US$0.01 |
 | EventBridge, CloudWatch Logs | < US$0.05 |
 | **Total** | **about US$0.10 a month or less** |
+
+**Delivery path (observed after deployment, 2026-12-22):** CloudFront prefixes the configured suffix path with its own `AWSLogs/<account>/CloudFront/`, so raw keys are `AWSLogs/<account>/CloudFront/<DistributionId>/<yyyy>/<MM>/<dd>/<HH>/…`. The aggregator matches either form.
 
 **Deployment (administrator, after approval):**
 1. Publish the revised security page first (`site-v0.1.10`).
