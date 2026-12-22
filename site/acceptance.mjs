@@ -8,7 +8,9 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT || "playwright");
 const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
-const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"]];
+const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"],
+  ["/architecture/", "architecture"], ["/architecture/instance/", "architecture-instance"], ["/architecture/data/", "architecture-data"],
+  ["/architecture/intelligence/", "architecture-intelligence"], ["/architecture/delivery/", "architecture-delivery"], ["/architecture/decisions/", "architecture-decisions"]];
 const results = [];
 const rec = (engine, view, name, ok, detail) => results.push({ engine, view, name, ok: !!ok, ...(detail ? { detail } : {}) });
 
@@ -23,7 +25,7 @@ async function run(engine, view) {
       // Console errors other than the deliberate 404 below; failed responses are checked by URL.
       let shooting = false;   // Playwright's screenshots inject a style element of their own; WebKit reports it under the CSP
       page.on("console", m => { if (!shooting && (/Content Security Policy|Refused to/i.test(m.text()) || (m.type() === "error" && !/status of 404/.test(m.text())))) problems.push(m.text()); });
-      page.on("response", r => { if (r.status() >= 400 && !r.url().endsWith("/architecture/")) problems.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+      page.on("response", r => { if (r.status() >= 400 && !r.url().endsWith("/no-such-page/")) problems.push(`${r.status()} ${new URL(r.url()).pathname}`); });
       page.on("pageerror", e => problems.push(e.message));
       for (const [p, name] of PAGES) {
         const url = base.replace(/\/$/, "") + p;
@@ -33,7 +35,7 @@ async function run(engine, view) {
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
         rec(engine, `${view}/${scheme}`, `${name}: no horizontal scrolling`, fits);
         const nav = await page.locator("nav a").count();
-        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 7);
+        rec(engine, `${view}/${scheme}`, `${name}: navigation present`, nav === 8);
         // Images are lazy: each is scrolled into view, then waited on until it has loaded or
         // failed (its own load/error event, at most 15 s), and must have real dimensions. No
         // timing guess: a slow network only waits longer; a broken image still fails.
@@ -64,9 +66,9 @@ async function run(engine, view) {
       const away = await ctx.request.get(base.replace(/\/$/, "") + "//evil", { maxRedirects: 0 });
       rec(engine, `${view}/${scheme}`, "www redirects to the primary name; no path redirects off-site", www.status() === 301 && www.headers()["x-function-location"] === "https://lifedeckai.org/security/"
         && away.status() === 301 && away.headers()["x-function-location"] === "https://lifedeckai.org//evil/");
-      const missing = await ctx.request.get(base.replace(/\/$/, "") + "/architecture/");
-      await page.goto(base.replace(/\/$/, "") + "/architecture/", { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
-      rec(engine, `${view}/${scheme}`, "an unknown page (/architecture/, deferred) is a 404 page", missing.status() === 404 && /Page not found/.test(await page.locator("h1").innerText()));
+      const missing = await ctx.request.get(base.replace(/\/$/, "") + "/no-such-page/");
+      await page.goto(base.replace(/\/$/, "") + "/no-such-page/", { waitUntil: "load" }).catch(() => page.waitForLoadState("load"));
+      rec(engine, `${view}/${scheme}`, "an unknown page (/no-such-page/) is a 404 page", missing.status() === 404 && /Page not found/.test(await page.locator("h1").innerText()));
       // Privacy: nothing stored, no cookies, no request to any other origin, no CSP violation.
       const stored = await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, cookie: document.cookie }));
       rec(engine, `${view}/${scheme}`, "no cookies and nothing stored", (await ctx.cookies()).length === 0 && stored.local === 0 && stored.session === 0 && stored.cookie === "");

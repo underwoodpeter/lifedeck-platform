@@ -46,3 +46,8 @@ footer p { margin: 0 0 6px; }
 .record code { word-break: break-all; }
 main img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 main img[src*="/screenshots/"] { max-width: 300px; border-radius: 18px; margin: 0 12px 12px 0; vertical-align: top; }
+/* Architecture diagrams: a light and a dark rendering (<picture>), each with its own background. */
+main a.diagram { display: block; margin: 16px 0; }
+main a.diagram img { width: 100%; background: transparent; }
+.status-legend li { margin: 2px 0; }
+

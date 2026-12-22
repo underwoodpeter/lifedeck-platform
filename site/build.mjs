@@ -13,6 +13,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import { render } from "./md.mjs";
+import { diagrams, renderSVG } from "./architecture/diagrams.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "..");
@@ -113,7 +114,7 @@ function resourcesDirectory() {
   }).join("\n\n");
 }
 
-const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"], ["/faq/", "FAQ"]];
+const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/architecture/", "Architecture"], ["/showcases/", "Showcases"], ["/projects/", "Projects"], ["/security/", "Security"], ["/articles/", "Articles"], ["/faq/", "FAQ"]];
 // Authorship: every page names its author (an article's own "author", otherwise the site's) and
 // carries the site's copyright. Names only: no contact details are ever published.
 if (!SITE.author?.name || !SITE.copyright?.year || !SITE.copyright?.holder) throw new Error('site.json: "author" and "copyright" are required');
@@ -167,10 +168,24 @@ function body(md) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const write = (p, html) => { const f = p.endsWith(".html") ? path.join(OUT, p) : path.join(OUT, p, "index.html"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
+// Architecture diagrams (site/architecture/diagrams.mjs): a light and a dark SVG each. A page shows
+// one as ![alt](/architecture/diagrams/<id>.svg); it becomes a <picture> that follows the reader's
+// colour scheme, linked to the full-size image.
+const DIAGRAM_IDS = new Set(diagrams.map(d => d.id));
+fs.mkdirSync(path.join(OUT, "architecture/diagrams"), { recursive: true });
+for (const d of diagrams) {
+  fs.writeFileSync(path.join(OUT, "architecture/diagrams", `${d.id}.svg`), renderSVG(d, "light"));
+  fs.writeFileSync(path.join(OUT, "architecture/diagrams", `${d.id}.dark.svg`), renderSVG(d, "dark"));
+}
+const pictures = html => html.replace(/<img src="\/architecture\/diagrams\/([a-z-]+)\.svg" alt="([^"]*)" loading="lazy">/g, (m, id, alt) => {
+  if (!DIAGRAM_IDS.has(id)) throw new Error(`no architecture diagram "${id}"`);
+  const src = `/architecture/diagrams/${id}.svg`;
+  return `<a class="diagram" href="${src}"><picture><source media="(prefers-color-scheme: dark)" srcset="/architecture/diagrams/${id}.dark.svg"><img src="${src}" alt="${alt}" loading="lazy"></picture></a>`;
+});
 for (const f of fs.readdirSync(path.join(HERE, "pages")).filter(f => f.endsWith(".md"))) {
   const { meta, body: md } = parse(path.join(HERE, "pages", f));
   if (!meta.path) throw new Error(`${f}: path missing`);
-  write(meta.path, page(meta, render(body(md))));
+  write(meta.path, page(meta, pictures(render(body(md)))));
 }
 for (const s of showcases) {
   const records = s.records.length
