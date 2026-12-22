@@ -8,6 +8,8 @@ path: /architecture/
 
 LifeDeck is an owner-controlled personal intelligence architecture, not simply a collection of application features.
 
+> Artificial intelligence may be provided by others. Personal intelligence should belong to the individual.
+
 {{byline}}
 
 ### Owner sovereignty

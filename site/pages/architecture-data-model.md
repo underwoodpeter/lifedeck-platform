@@ -41,13 +41,14 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 
 ## People and identity documents
 
-![People and identity documents: a person holds zero or more identity documents and is granted zero or more visas; persons belong to households (experimental); a visa issued against a passport is planned.](/architecture/diagrams/data-people.svg)
+![People and identity documents: a person holds zero or more identity documents, so several passports, and is granted zero or more visas; several citizenships per person are planned; persons belong to households (experimental); a visa issued against a passport is planned.](/architecture/diagrams/data-people.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): travellers, documents, visas and the graph's households. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/data-people.svg) · [dark](/architecture/diagrams/data-people.dark.svg).*
 
 **Text description.**
-- **Identity documents:** a person (a traveller or household member) holds zero or more identity documents, such as passports, driving licences, trusted-traveller cards and vaccination records. Each document belongs to exactly one person.
+- **Identity documents:** a person (a traveller or household member) holds zero or more identity documents, so several passports, driving licences, trusted-traveller cards and vaccination records are possible. Each document belongs to exactly one person.
 - **Visas:** a person is granted zero or more visas or entry permissions, each belonging to one person.
+- **Citizenships:** a person can hold several, each a country with dates. Citizenship as its own entity is planned; today a passport implies it.
 - **Households:** persons belong to households, which record who decides for whom. Households are experimental.
 - **Planned:** linking a visa to the passport it was issued against.
 
@@ -55,13 +56,13 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 
 ## Travel and reservations
 
-![Travel and reservations: a travel event involves people, includes port calls on a cruise and has reservations (deployed), each with units such as cabins; reservations are paid through bills; stored trips and suppliers are planned.](/architecture/diagrams/data-travel.svg)
+![Travel and reservations: a travel event involves people, includes port calls on a cruise and has several reservations (deployed), each with one or more travellers and one or more units such as cabins; reservations are paid through bills; stored trips and suppliers are planned.](/architecture/diagrams/data-travel.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026) for travel events and port calls; reservations from the owner's deployment (December 2026, source not yet public). Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/data-travel.svg) · [dark](/architecture/diagrams/data-travel.dark.svg).*
 
 **Text description.**
 - **Travel events:** a travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes one port call per day.
-- **Reservations:** a travel event has zero or more reservations, the commercial bookings. Each has one or more units (a cabin, room or seat) assigned to people, and is linked to its deposit and final-payment bills.
+- **Reservations:** a travel event has zero or more reservations, the commercial bookings. Each has one or more travellers and one or more units (a cabin, room or seat) assigned to them, so a cruise can carry several reservations and several cabins. Reservations are linked to their deposit and final-payment bills.
   - **Status:** deployed in the owner's instance for cruises, with source not yet public. Other kinds are planned.
 - **Planned:**
   - **Trips:** a trip is worked out from dates today. Storing it, when something needs to link to it, is planned.
@@ -69,17 +70,19 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 
 ## Finance
 
-![Finance: a person is the cardholder of payment instruments that draw on funding accounts; bills are settled by payments made with instruments; subscriptions are charged to instruments; recorded links from bills to accounts and from accounts to institutions are planned.](/architecture/diagrams/data-finance.svg)
+![Finance: funding accounts with one or more holders (joint accounts; holding experimental) and planned institutions; payment instruments held by cardholders or authorized users and drawing on accounts; payments made with instruments and paid to merchants (experimental); bills settled by payments; subscriptions charged to instruments.](/architecture/diagrams/data-finance.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): bills and payments, payment instruments, subscription reconciliation and loyalty accounts. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/data-finance.svg) · [dark](/architecture/diagrams/data-finance.dark.svg).*
 
 **Text description.**
-- **Instruments:** a person is the cardholder of zero or more payment instruments (cards and bank accounts; virtual cards are linked to their card). Each instrument draws on exactly one funding account, a checking account or a credit line; several cardholders can share one account.
-- **Bills and payments:** a bill is the obligation, kept apart from the payments made against it. A bill is settled by zero or more payments. Each payment is made with zero or one instrument (cash has none), and payments are never matched to bills by amount alone.
-- **Other records:** subscriptions are reconciled with their receipts and charged to an instrument. Loyalty accounts record a programme, its member and its balance.
+- **Accounts:** a funding account (a checking account or credit line) has one or more holders, so joint accounts are possible. Account holding is recorded in the experimental graph.
+- **Instruments:** a person is the cardholder or authorized user of zero or more payment instruments (cards and bank accounts). Virtual cards are linked to the card they belong to. Each instrument draws on exactly one funding account, and several cardholders can share one account.
+- **Bills and payments:** a bill is the obligation, kept apart from the payments made against it. A bill is settled by zero or more payments. Each payment is made with zero or one instrument (cash has none) and paid to zero or one merchant (merchants are experimental). Payments are never matched to bills by amount alone.
+- **Subscriptions:** reconciled with their receipts and charged to an instrument.
 - **Planned:**
   - **Bill to account:** a bill is issued for an account; today that link is matched by name, and a recorded link is planned.
   - **Institutions:** as their own entity.
+- **Not shown:** loyalty accounts, which are recorded per member.
 
 ## Health (mostly planned)
 
@@ -105,15 +108,18 @@ Health is the most restricted class of information:
 
 ## Property, vehicles and home
 
-![Property, vehicles and home: a property (experimental) contains rooms and is served by utility accounts; personal items are located at a property, linked by network and power and report readings; vehicles, with their insurance and registration links, are planned.](/architecture/diagrams/data-home.svg)
+![Property, vehicles and home: people own properties (experimental), which contain rooms; tenancies are planned; policies each have a period, giving an insurance history; utility accounts serve properties; personal items have network and power links and readings; maintenance is experimental; vehicles are planned.](/architecture/diagrams/data-home.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026): utility accounts, personal items and their connections, home readings, and the graph's properties and rooms. Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/data-home.svg) · [dark](/architecture/diagrams/data-home.dark.svg).*
 
 **Text description.**
-- **Property:** a place. It is experimental in the graph and held as text in records today. It contains rooms.
-- **Utility accounts:** a utility account (power, water, internet) serves a property. Today that is text; a recorded link is planned.
-- **Personal items:** devices and appliances are located at a property, connected to each other by network and power links, and report readings (home telemetry, which expires).
-- **Vehicles:** a vehicle as its own entity is planned, linked to the policies that insure it and the document that registers it. Today vehicle insurance is a policy, and registration is a document.
+- **Property:** a place. It is experimental in the graph and held as text in records today. It contains rooms, and is owned by one or more people (ownership is recorded in the experimental graph).
+- **Tenancy:** who rents a property, and for which period. Planned.
+- **Insurance history:** policies (home or vehicle insurance) each have a coverage period, so a property's or vehicle's insurance history is the sequence of its policies. Recording which property or vehicle a policy covers is planned.
+- **Utility accounts:** a utility account (power, water, internet) serves a property. Today that is text.
+- **Personal items:** devices and appliances are connected by network and power links and report home readings.
+- **Maintenance:** dated tasks or services for a vehicle or an item. Experimental in the graph.
+- **Vehicles:** a vehicle as its own entity is planned. Today its registration is a document and its insurance is a policy.
 
 ## Today and the target
 
