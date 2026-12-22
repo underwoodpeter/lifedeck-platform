@@ -1,0 +1,260 @@
+// LifeDeck data architecture diagrams (website 0.1.13): the editable source for the Data section's
+// models, rendered by diagrams.mjs's renderSVG like every other architecture diagram. Entity boxes
+// carry a status word like any box; relationships use crow's-foot ends (card: [at from, at to]:
+// "one", "zeroOrOne", "oneOrMany", "zeroOrMany"; null for no marker) and are dashed when planned.
+// Technology-neutral except "data-dynamodb", the reference implementation, which still names no
+// table, key, index or attribute.
+
+const W = 960, BW = 190, BH = 76;
+const box = (id, col, row, label, lines, status, extra = {}) => ({ id, x: [40, 385, 730][col], y: [70, 230, 390][row], w: BW, h: BH, label, lines, status, ...extra });
+// A point on a box's edge: side t/b/l/r, at fraction f along it.
+const edge = (b, side, f = 0.5) => side === "t" ? [b.x + b.w * f, b.y] : side === "b" ? [b.x + b.w * f, b.y + b.h] : side === "l" ? [b.x, b.y + b.h * f] : [b.x + b.w, b.y + b.h * f];
+const rel = (a, sa, b, sb, card, label, opts = {}) => ({ from: edge(a, sa, opts.fa), to: edge(b, sb, opts.fb), card, label, dashed: !!opts.planned, ...(opts.labelAt ? { labelAt: opts.labelAt } : {}), ...(opts.anchor ? { anchor: opts.anchor } : {}) });
+
+// ── The notation key ───────────────────────────────────────────────────────
+const notation = (() => {
+  const rows = [["one", "exactly one"], ["zeroOrOne", "zero or one"], ["oneOrMany", "one or more"], ["zeroOrMany", "zero or more"]];
+  return {
+    id: "data-notation", width: W, height: 230, title: "How to read the data models",
+    desc: "The key to the entity-relationship diagrams, in crow's-foot notation. A line joins two entities; the symbols at each end say how many of that entity take part. Two bars mean exactly one. A bar and a circle mean zero or one. A crow's foot with a bar means one or more. A crow's foot with a circle means zero or more. A dashed line is a planned relationship that isn't recorded as a link today. Every entity box states its status in words.",
+    groups: [], boxes: [],
+    arrows: [
+      ...rows.map(([k, label], i) => ({ from: [120, 60 + i * 34], to: [330, 60 + i * 34], card: [null, k], label, labelAt: [350, 64 + i * 34], anchor: "start" })),
+      { from: [520, 60], to: [690, 60], label: "a relationship recorded today", labelAt: [705, 64], anchor: "start", card: [null, null] },
+      { from: [520, 94], to: [690, 94], dashed: true, label: "planned: not a recorded link yet", labelAt: [705, 98], anchor: "start", card: [null, null] },
+    ],
+    notes: [{ x: 520, y: 140, text: "The symbol next to an entity is the most there can be;", anchor: "start" }, { x: 520, y: 158, text: "the one further along the line is the fewest.", anchor: "start" }],
+  };
+})();
+
+// ── The three logical layers ───────────────────────────────────────────────
+const layers = (() => {
+  const g = (col, row, label, lines, status) => ({ id: label, x: [40, 350, 660][col], y: [100, 210, 320][row], w: 260, h: 80, label, lines, status });
+  const subj = g(0, 0, "Subjects", ["people, organisations, accounts,", "places and things"], "experimental");
+  const rels = g(0, 1, "Relationships over time", ["typed, dated, versioned"], "experimental");
+  const ids = g(0, 2, "Identifiers and aliases", ["one subject per alias"], "experimental");
+  const recs = g(1, 0, "Dated records", ["travel, appointments, bills,", "payments, documents"], "implemented");
+  const obs = g(1, 1, "Observations", ["home readings"], "implemented");
+  const files = g(1, 2, "Files", ["documents and images"], "implemented");
+  const prop = g(2, 0, "Proposals", ["from mail and imports"], "implemented");
+  const dec = g(2, 1, "Decisions", ["actor and authority"], "implemented");
+  const ev = g(2, 2, "Evidence and rules", ["explicit decisions only;", "suggestions"], "implemented");
+  return {
+    id: "data-layers", width: W, height: 520, title: "Three logical layers",
+    desc: "LifeDeck's data has three logical responsibilities, which need not be three databases. The Personal Knowledge Graph holds subjects (people, organisations, accounts, places and things), their identifiers and their relationships over time; it is experimental, holding synthetic data only. The Personal Record Store holds dated records (travel, appointments, bills, payments, documents), observations such as home readings, and files; it is implemented. The Governance and Evidence Journal holds proposals, decisions with their actor and authority, and the evidence and rules learned from explicit owner decisions; it is implemented. Decisions change records, and in the experimental graph, subjects. Records referring to subjects by a stable id instead of by text is planned.",
+    groups: [{ x: 20, y: 50, w: 300, h: 380, label: "Personal Knowledge Graph" }, { x: 330, y: 50, w: 300, h: 380, label: "Personal Record Store" }, { x: 640, y: 50, w: 300, h: 380, label: "Governance and Evidence Journal" }],
+    boxes: [subj, rels, ids, recs, obs, files, prop, dec, ev],
+    arrows: [
+      { from: [790, 180], to: [790, 210] }, { from: [790, 290], to: [790, 320] },
+      { from: [660, 250], to: [610, 180], label: "changes", labelAt: [640, 212], anchor: "middle" },
+      { from: [350, 140], to: [300, 140], dashed: true },
+    ],
+    notes: [{ x: 480, y: 462, text: "Dashed: records referring to subjects by a stable id (planned). Logical responsibilities, not separate databases.", anchor: "middle" }, { x: 480, y: 480, text: "One authoritative source for every entity and fact; views and indexes are rebuilt from it, never written on their own.", anchor: "middle" }],
+  };
+})();
+
+// ── Domain models ──────────────────────────────────────────────────────────
+const people = (() => {
+  const person = box("person", 1, 0, "Person", ["a traveller or household member"], "implemented");
+  const doc = box("doc", 0, 1, "Identity document", ["passport, licence, trusted", "traveller card, vaccination"], "implemented", { h: 90 });
+  const visa = box("visa", 2, 1, "Visa or entry permission", ["by country, with validity"], "implemented");
+  const hh = box("hh", 2, 0, "Household", ["who decides for whom"], "experimental");
+  return {
+    id: "data-people", width: W, height: 440, title: "People and identity documents",
+    desc: "A person (a traveller or household member) holds zero or more identity documents, such as passports, driving licences, trusted-traveller cards and vaccination records; each document belongs to exactly one person. A person is granted zero or more visas or entry permissions; each belongs to one person. Persons belong to households, which record who decides for whom; households are experimental. Linking a visa to the passport it was issued against is planned. Today a passport can be recorded twice, inside the person and as a document; making the document the one authoritative record is planned.",
+    groups: [], boxes: [person, doc, visa, hh],
+    arrows: [
+      rel(person, "b", doc, "t", ["one", "zeroOrMany"], "holds", { fa: 0.25, labelAt: [250, 190] }),
+      rel(person, "b", visa, "t", ["one", "zeroOrMany"], "is granted", { fa: 0.75, labelAt: [710, 190] }),
+      rel(person, "r", hh, "l", ["oneOrMany", "zeroOrMany"], "member of (experimental)", { labelAt: [652, 132] }),
+      rel(visa, "l", doc, "r", ["zeroOrMany", "zeroOrOne"], "issued against (planned)", { planned: true, labelAt: [480, 258] }),
+    ],
+    notes: [{ x: 40, y: 380, text: "Today a passport may be recorded twice (in the person and as a document); one authoritative document is planned.", anchor: "start" }],
+  };
+})();
+
+const travel = (() => {
+  const trip = box("trip", 0, 0, "Trip", ["worked out from dates today;", "stored when linked to"], "planned", { h: 90 });
+  const ev = box("ev", 1, 0, "Travel event", ["flight, stay, rental, rail,", "ferry, cruise, bus"], "implemented", { h: 90 });
+  const person = box("person", 2, 0, "Person", ["see People"], "context");
+  const port = box("port", 0, 1, "Port call", ["one per cruise day"], "implemented");
+  const rsv = box("rsv", 1, 1, "Reservation", ["the booking; cruises today,", "other kinds planned"], "deployed", { h: 90, x: 365, w: 230 });
+  const bill = box("bill", 2, 1, "Bill", ["deposit or final payment;", "see Finance"], "context");
+  const unit = box("unit", 1, 2, "Reservation unit", ["cabin, room or seat;", "assigned to people"], "deployed", { h: 90, x: 365, w: 230 });
+  const sup = box("sup", 2, 2, "Supplier", ["cruise line, hotel, airline"], "planned");
+  return {
+    id: "data-travel", width: W, height: 520, title: "Travel and reservations",
+    desc: "A travel event (a flight, stay, rental, rail journey, ferry, cruise or bus) involves zero or more people. A cruise includes one port call per day. A travel event has zero or more reservations, the commercial bookings, implemented for cruises with other kinds planned; each reservation has one or more units (a cabin, room or seat) assigned to people. Reservations are deployed in the owner's instance; their source is not yet public. A reservation is linked to its deposit and final-payment bills. A trip is worked out from dates today; storing it, when something needs to link to it, is planned. The supplier as its own entity is planned.",
+    groups: [], boxes: [trip, ev, person, port, rsv, bill, unit, sup],
+    arrows: [
+      rel(trip, "r", ev, "l", ["zeroOrOne", "zeroOrMany"], "groups (planned)", { planned: true, labelAt: [307, 100] }),
+      rel(ev, "r", person, "l", ["zeroOrMany", "zeroOrMany"], "involves", { labelAt: [652, 100] }),
+      rel(ev, "l", port, "t", ["one", "zeroOrMany"], "includes", { fa: 0.85, labelAt: [250, 190] }),
+      rel(ev, "b", rsv, "t", ["one", "zeroOrMany"], "has", { labelAt: [505, 196], anchor: "start" }),
+      rel(rsv, "r", bill, "l", ["one", "zeroOrMany"], "paid through", { fa: 0.4, labelAt: [652, 252] }),
+      rel(rsv, "b", unit, "t", ["one", "oneOrMany"], "has", { labelAt: [505, 356], anchor: "start" }),
+      rel(rsv, "r", sup, "l", ["zeroOrMany", "one"], "with (planned)", { fa: 0.85, fb: 0.4, planned: true, labelAt: [660, 352] }),
+    ],
+  };
+})();
+
+const finance = (() => {
+  const person = box("person", 0, 0, "Person", ["see People"], "context");
+  const inst = box("inst", 1, 0, "Payment instrument", ["card or bank account;", "virtual cards linked"], "implemented", { h: 90 });
+  const fund = box("fund", 2, 0, "Funding account", ["checking or credit line"], "implemented");
+  const sub = box("sub", 0, 1, "Subscription", ["reconciled with receipts"], "implemented");
+  const pay = box("pay", 1, 1, "Payment", ["recorded beside its bill"], "implemented");
+  const inst2 = box("inst2", 2, 1, "Institution", ["bank, issuer, insurer"], "planned");
+  const loy = box("loy", 0, 2, "Loyalty account", ["programme, member, balance"], "implemented");
+  const bill = box("bill", 1, 2, "Bill", ["the obligation, kept", "apart from payments"], "implemented", { h: 90 });
+  const acct = box("acct", 2, 2, "Account", ["utility or bill account"], "implemented");
+  return {
+    id: "data-finance", width: W, height: 560, title: "Finance",
+    desc: "A person is the cardholder of zero or more payment instruments (cards and bank accounts; virtual cards are linked to their card). Each instrument draws on exactly one funding account, a checking account or a credit line; several cardholders can share one account. A bill is the obligation and is kept apart from the payments made against it: a bill is settled by zero or more payments, each made with zero or one instrument (cash has none), and never matched by amount alone. A bill is issued for an account; today that link is matched by name, and a recorded link is planned. Subscriptions are reconciled with their receipts and charged to an instrument. Loyalty accounts record a programme, its member and its balance. Institutions as their own entity are planned.",
+    groups: [], boxes: [person, inst, fund, sub, pay, inst2, loy, bill, acct],
+    arrows: [
+      rel(person, "r", inst, "l", ["one", "zeroOrMany"], "cardholder", { labelAt: [307, 100] }),
+      rel(inst, "r", fund, "l", ["oneOrMany", "one"], "draws on", { labelAt: [652, 100] }),
+      rel(pay, "t", inst, "b", ["zeroOrMany", "zeroOrOne"], "made with", { labelAt: [488, 205], anchor: "start" }),
+      rel(bill, "t", pay, "b", ["one", "zeroOrMany"], "settled by", { labelAt: [488, 365], anchor: "start" }),
+      rel(bill, "r", acct, "l", ["zeroOrMany", "one"], "issued for (planned link)", { planned: true, labelAt: [652, 414] }),
+      rel(fund, "b", inst2, "t", ["zeroOrMany", "one"], "held at (planned)", { planned: true, labelAt: [833, 205], anchor: "start" }),
+      rel(sub, "r", inst, "b", ["zeroOrMany", "one"], "charged to", { fb: 0.15, labelAt: [300, 214] }),
+    ],
+  };
+})();
+
+const health = (() => {
+  const prov = box("prov", 0, 0, "Provider", ["clinician or organisation"], "planned");
+  const enc = box("enc", 1, 0, "Appointment", ["a dated encounter"], "implemented");
+  const cov = box("cov", 2, 0, "Coverage", ["health insurance policy"], "implemented");
+  const cond = box("cond", 0, 1, "Condition", ["with verification status"], "planned");
+  const person = box("person", 1, 1, "Person", ["the patient"], "context");
+  const claim = box("claim", 2, 1, "Benefit notice", ["itemised claims"], "implemented");
+  const med = box("med", 0, 2, "Medication use", ["medicines and supplements"], "planned");
+  const obs = box("obs", 1, 2, "Observation or result", ["lab values; today held", "on appointments"], "planned", { h: 90 });
+  const allergy = box("allergy", 2, 2, "Allergy", ["substance and reaction"], "planned");
+  return {
+    id: "data-health", width: W, height: 580, title: "Health (mostly planned)",
+    desc: "Health today is held as appointments, health documents, benefit notices and lab values recorded on appointments. Structured health entities are planned, following HL7 FHIR concepts. A person attends zero or more appointments, each with one provider. A person has zero or more conditions (each with a verification status), medication uses (medicines and supplements), observations and results, and allergies. A coverage (health insurance) explains zero or more benefit notices, each about one person. Also planned are immunizations, health documents and health devices. Codes come from LOINC, SNOMED CT, RxNorm and CVX where a document provides them, never from a guess. Health is the most restricted class: disclosure is purpose-specific, and there is no guest, agent or model access by default.",
+    groups: [], boxes: [prov, enc, cov, cond, person, claim, med, obs, allergy],
+    arrows: [
+      rel(person, "t", enc, "b", ["one", "zeroOrMany"], "attends", { labelAt: [488, 205], anchor: "start" }),
+      rel(enc, "l", prov, "r", ["zeroOrMany", "one"], "with (planned)", { planned: true, labelAt: [307, 100] }),
+      rel(cov, "b", claim, "t", ["one", "zeroOrMany"], "explains", { labelAt: [833, 205], anchor: "start" }),
+      rel(claim, "l", person, "r", ["zeroOrMany", "one"], "about", { labelAt: [652, 260] }),
+      rel(person, "l", cond, "r", ["one", "zeroOrMany"], "has (planned)", { planned: true, labelAt: [307, 260] }),
+      rel(person, "b", obs, "t", ["one", "zeroOrMany"], "about (planned)", { planned: true, labelAt: [488, 365], anchor: "start" }),
+      rel(person, "b", med, "t", ["one", "zeroOrMany"], "takes (planned)", { fa: 0.1, fb: 0.8, planned: true, labelAt: [250, 352] }),
+      rel(person, "b", allergy, "t", ["one", "zeroOrMany"], "has (planned)", { fa: 0.9, fb: 0.2, planned: true, labelAt: [712, 352] }),
+    ],
+    notes: [{ x: 40, y: 512, text: "Concepts follow HL7 FHIR; codes from LOINC, SNOMED CT, RxNorm and CVX only where a document provides them.", anchor: "start" },
+      { x: 40, y: 530, text: "Purpose-specific disclosure only; no guest, agent or model access by default.", anchor: "start" }],
+  };
+})();
+
+const home = (() => {
+  const room = box("room", 0, 0, "Room", ["part of a property"], "experimental");
+  const prop = box("prop", 1, 0, "Property", ["a place; text in records today"], "experimental");
+  const util = box("util", 2, 0, "Utility account", ["power, water, internet"], "implemented");
+  const veh = box("veh", 0, 1, "Vehicle", ["a vehicle as its own entity"], "planned");
+  const item = box("item", 1, 1, "Personal item", ["devices and appliances;", "network and power links"], "implemented", { h: 90 });
+  const read = box("read", 2, 1, "Reading", ["home telemetry, expiring"], "implemented");
+  const pol = box("pol", 0, 2, "Policy", ["vehicle or home insurance"], "implemented");
+  const reg = box("reg", 1, 2, "Registration", ["an identity-type document"], "implemented");
+  return {
+    id: "data-home", width: W, height: 520, title: "Property, vehicles and home",
+    desc: "A property is a place, experimental in the graph and held as text in records today; it contains rooms. A utility account (power, water, internet) serves a property; today that is text, and a recorded link is planned. Personal items (devices and appliances) are located at a property, connected to each other by network and power links, and report readings (home telemetry, which expires). A vehicle as its own entity is planned, with links to the policies that insure it and the registration document that registers it; today vehicle insurance is a policy and registration is a document.",
+    groups: [], boxes: [room, prop, util, veh, item, read, pol, reg],
+    arrows: [
+      rel(prop, "l", room, "r", ["one", "zeroOrMany"], "contains", { labelAt: [307, 100] }),
+      rel(prop, "r", util, "l", ["one", "zeroOrMany"], "served by (planned link)", { planned: true, labelAt: [652, 100] }),
+      rel(prop, "b", item, "t", ["zeroOrOne", "zeroOrMany"], "located at", { labelAt: [488, 196], anchor: "start" }),
+      rel(item, "r", read, "l", ["one", "zeroOrMany"], "reports", { fa: 0.4, labelAt: [652, 252] }),
+      rel(veh, "b", pol, "t", ["one", "zeroOrMany"], "insured by (planned)", { planned: true, labelAt: [143, 365], anchor: "start" }),
+      rel(veh, "b", reg, "t", ["one", "zeroOrMany"], "registered by (planned)", { fa: 0.9, fb: 0.1, planned: true, labelAt: [330, 340] }),
+    ],
+  };
+})();
+
+// ── The temporal knowledge graph ───────────────────────────────────────────
+const graph = (() => {
+  const ver = box("ver", 0, 0, "Entity version", ["hash-chained; valid and", "recorded time"], "experimental", { h: 90 });
+  const ent = box("ent", 1, 0, "Entity", ["stable id, type, status"], "experimental");
+  const alias = box("alias", 2, 0, "Alias", ["legacy id or identifier"], "experimental");
+  const content = box("content", 0, 1, "Sealed content", ["the personal part"], "experimental");
+  const relB = box("rel", 1, 1, "Relationship", ["typed, directed, dated;", "versioned like entities"], "experimental", { h: 90 });
+  const obs = box("obs", 2, 1, "Observation", ["a dated fact"], "experimental");
+  const key = box("key", 0, 2, "Data key", ["one per record"], "experimental");
+  const ledger = box("ledger", 2, 2, "Erasure ledger", ["append-only"], "experimental");
+  return {
+    id: "data-graph", width: W, height: 520, title: "Temporal knowledge graph",
+    desc: "The experimental knowledge graph, holding synthetic data only. An entity has a stable id, a type that never changes, and a status. It has one or more versions, hash-chained, each with valid time (when it was true in the world) and recorded time (when LifeDeck learned it). Each version's personal content is sealed under its own data key. Aliases (legacy ids and identifiers) resolve to one entity at a time. A relationship is typed, directed and dated, joins two entities, and is versioned like an entity; another endpoint is another relationship. Observations are dated facts about an entity. An erasure destroys the data keys of what it removes and is written to an append-only ledger, so a restored backup can't bring the content back; this is an experimental requirement, tested on synthetic data.",
+    groups: [], boxes: [ver, ent, alias, content, relB, obs, key, ledger],
+    arrows: [
+      rel(ent, "l", ver, "r", ["one", "oneOrMany"], "versions", { labelAt: [307, 100] }),
+      rel(alias, "l", ent, "r", ["zeroOrMany", "one"], "resolves to", { labelAt: [652, 100] }),
+      rel(ver, "b", content, "t", ["one", "one"], "content", { labelAt: [143, 196], anchor: "start" }),
+      rel(content, "b", key, "t", ["one", "one"], "sealed under", { labelAt: [143, 356], anchor: "start" }),
+      rel(ent, "b", relB, "t", ["one", "zeroOrMany"], "from or to", { labelAt: [488, 196], anchor: "start" }),
+      rel(ent, "r", obs, "t", ["one", "zeroOrMany"], "observed", { fa: 0.85, fb: 0.3, labelAt: [700, 180] }),
+      rel(ledger, "l", key, "r", ["zeroOrOne", "oneOrMany"], "erasure destroys", { labelAt: [480, 422] }),
+    ],
+  };
+})();
+
+// ── Governance, authority and evidence ─────────────────────────────────────
+const governance = (() => {
+  const prop = box("prop", 0, 0, "Proposal", ["an Inbox item"], "implemented");
+  const cmd = box("cmd", 1, 0, "Command", ["one action, under a lock"], "implemented");
+  const dec = box("dec", 2, 0, "Decision", ["actor and authority"], "implemented");
+  const auto = box("auto", 0, 1, "Automatic kind", ["switched on by the owner"], "implemented");
+  const ev = box("ev", 1, 1, "Evidence", ["explicit owner", "decisions only"], "implemented", { h: 90 });
+  const done = box("done", 2, 1, "Completion", ["permanent, minimal, erasable"], "implemented");
+  const exec = box("exec", 0, 2, "Execution plan", ["records, executes nothing"], "experimental");
+  const rule = box("rule", 1, 2, "Rule version", ["owner-approved, reversible"], "implemented");
+  const sug = box("sug", 2, 2, "Rule suggestion", ["after repeated decisions"], "implemented");
+  return {
+    id: "data-governance", width: W, height: 560, title: "Governance, authority and evidence",
+    desc: "A proposal (an Inbox item) is acted on by zero or more commands, each one action under a lock. Each command results in exactly one decision, which records its actor (the owner, automatic or system) and its authority. Each decision has one permanent, minimal completion record whose content can be erased. Automatic kinds, switched on by the owner, authorize routine automatic decisions. A decision becomes evidence only if it is an explicit owner decision; automatic outcomes and delegated authority never do. Evidence supports rule suggestions after repeated decisions; a suggestion becomes a versioned, reversible rule only when the owner approves it. Execution plans for rules run in shadow only: they record what they would do and execute nothing.",
+    groups: [], boxes: [prop, cmd, dec, auto, ev, done, exec, rule, sug],
+    arrows: [
+      rel(prop, "r", cmd, "l", ["one", "zeroOrMany"], "acted on by", { labelAt: [307, 100] }),
+      rel(cmd, "r", dec, "l", ["one", "one"], "results in", { labelAt: [652, 100] }),
+      rel(dec, "b", done, "t", ["one", "one"], "completion", { labelAt: [833, 205], anchor: "start" }),
+      rel(dec, "b", ev, "t", ["one", "zeroOrOne"], "if explicit owner", { fa: 0.1, fb: 0.9, labelAt: [640, 186] }),
+      rel(auto, "r", cmd, "b", ["one", "zeroOrMany"], "authorizes routine", { fb: 0.1, labelAt: [290, 214] }),
+      rel(ev, "b", sug, "t", ["oneOrMany", "zeroOrMany"], "supports", { fa: 0.9, fb: 0.1, labelAt: [640, 364] }),
+      rel(sug, "l", rule, "r", ["one", "zeroOrOne"], "owner approves", { labelAt: [652, 414] }),
+      rel(rule, "l", exec, "r", ["one", "zeroOrMany"], "plans (shadow)", { labelAt: [307, 414] }),
+    ],
+    notes: [{ x: 40, y: 500, text: "Automatic outcomes and delegated authority are never evidence; authorization to act never establishes a fact.", anchor: "start" }],
+  };
+})();
+
+// ── The DynamoDB reference implementation ──────────────────────────────────
+const dynamo = (() => {
+  const b = (col, row, label, lines, status, h = 96) => ({ id: label, x: [40, 350, 660][col], y: [90, 230, 370][row], w: 260, h, label, lines, status });
+  return {
+    id: "data-dynamodb", width: W, height: 560, title: "Reference implementation on Amazon DynamoDB",
+    desc: "How the layers are stored in the reference implementation, at a high level. Records live in an owner-partitioned table of versioned items, with conditional writes and deletion markers. Proposals live in an Inbox table with an index by status. Decisions, evidence, rules and execution live in a retained journal table. The experimental graph lives in its own table of entity and relationship versions, with indexes over every version for outgoing links, incoming links and entities by type; its data keys are in a separate table that is never included in long-term exports. Files and images are in object storage, reached through short-lived signed links. Home telemetry is in a time-series table whose readings expire. Every table has point-in-time recovery, and weekly exports are checked against a manifest of hashes.",
+    groups: [{ x: 20, y: 50, w: 920, h: 450, label: "In the owner's own AWS account" }],
+    boxes: [
+      b(0, 0, "Record table", ["owner-partitioned, versioned;", "conditional writes;", "deletion markers"], "implemented"),
+      b(1, 0, "Inbox table", ["proposals;", "an index by status"], "implemented"),
+      b(2, 0, "Journal table", ["decisions, evidence, rules,", "execution; retained"], "implemented"),
+      b(0, 1, "Graph table", ["entity and relationship versions;", "indexes over every version"], "experimental"),
+      b(1, 1, "Key table", ["one data key per record;", "never in long-term exports"], "experimental"),
+      b(2, 1, "Object storage", ["files and images;", "short-lived signed links"], "implemented"),
+      b(0, 2, "Time-series table", ["home telemetry; readings expire"], "implemented"),
+      b(1, 2, "Backups", ["point-in-time recovery;", "weekly, hash-checked exports"], "implemented"),
+    ],
+    arrows: [
+      { from: [610, 138], to: [660, 138], label: "decided", labelAt: [635, 128] },
+      { from: [300, 278], to: [350, 278], label: "sealed", labelAt: [325, 268] },
+    ],
+    notes: [{ x: 660, y: 420, text: "The journal changes records and,", anchor: "start" }, { x: 660, y: 438, text: "in the experimental graph, subjects.", anchor: "start" }],
+  };
+})();
+
+export const dataDiagrams = [notation, layers, people, travel, finance, health, home, graph, governance, dynamo];
