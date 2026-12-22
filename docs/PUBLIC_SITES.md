@@ -272,7 +272,7 @@ Its role may only:
 **Google Search Console** (once, by the owner; verification of a domain is a DNS change, which needs the owner's approval):
 1. Open https://search.google.com/search-console and choose **Add property**.
 2. Pick one:
-   - **Domain** (`lifedeckai.org`, recommended: it covers `www.` and every path). Verify by adding the TXT record Google shows to the Route 53 hosted zone. **This is an infrastructure change: it needs the owner's approval.**
+   - **Domain** (`lifedeckai.org`, recommended: it covers `www.` and every path). Verify with the TXT record Google shows, added through `LifeDeckDnsVerificationStack` (below). **This is an infrastructure change: it needs the owner's approval.**
    - **URL prefix** (`https://lifedeckai.org/`). Verify with the HTML file Google offers. Adding it to `site/assets/`, with its name in `resources.json`, is a normal website release.
 3. **Sitemaps:** submit `https://lifedeckai.org/sitemap.xml`. Use **URL inspection** on `/` and `/ai-best-practices/` to request indexing.
 4. Expect **Pages → Not indexed** to list `/index.html`-style addresses as *Alternate page with proper canonical tag*. That is intended.
@@ -291,3 +291,20 @@ Its role may only:
   - a real `robots.txt` (allow all, with a one-page sitemap);
   - a canonical link to `https://demo.lifedeckai.org/`;
   - a 404 for unknown paths, if the hosting allows it without changing the app.
+
+### Domain verification records (`LifeDeckDnsVerificationStack`)
+
+**What the stack is:** one TXT record set at the domain's apex, holding only recognised verification values: `google-site-verification=…` and Bing's `MS=ms…`.
+- **Where the values come from:** the private configuration (`web.dnsVerification.txt`).
+- **Nothing else changes:** no other record, no IAM, no change to the site stacks.
+- **Undoing it:** delete the stack.
+- **Checked by:** `tools/check-dns-verification-template.mjs` (and `tools/test_dns_verification.mjs`) refuses any other shape.
+
+**Steps** (each DNS change needs the owner's approval):
+1. In Search Console, add the **Domain** property and copy the TXT value it shows: `google-site-verification=…`.
+2. Add it to the private configuration: `"web": { …, "dnsVerification": { "txt": ["google-site-verification=…"] } }`.
+3. `aws_guard.py run production-admin -- tools/deploy-dns-verification.sh plan` (from a clean checkout of `main`, with `LIFEDECK_CONFIG_DIR` set). It creates a change set with one Add, of the TXT record set, and changes nothing yet.
+4. After approval, run `… execute <change set>`, then `… verify`. That shows the record in Route 53 and in public DNS, value prefixes only.
+5. In Search Console, choose **Verify**. Keep the record: removing it un-verifies the property.
+
+For Bing, its `MS=ms…` value goes in the same list (one more value in the same record set), unless the site is imported from Search Console instead.

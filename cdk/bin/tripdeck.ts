@@ -6,6 +6,7 @@ import { TripdeckStack } from "../lib/tripdeck-stack";
 import { LifeDeckDemoStack } from "../lib/demo-stack";
 import { WebAccessStack } from "../lib/web-access-stack";
 import { SiteStatsStack } from "../lib/site-stats-stack";
+import { DnsVerificationStack } from "../lib/dns-verification-stack";
 
 // Owner details and optional extras live in cdk/config.json (gitignored) --
 // copy config.example.json to start -- or, for a deployment kept outside the
@@ -82,6 +83,10 @@ if (config.web) {
     new SiteStatsStack(app, "LifeDeckSiteStatsStack", { ...standalone, sites: statsSites, adminRoleArn: w.adminRoleArn, rawRetentionDays: st.rawRetentionDays,
       description: "LifeDeck public sites: statistics from CloudFront's request logs (reduced fields, raw records kept a few days, daily counts only)" });
   }
+  // Search engine domain verification (one apex TXT record set), only when the private configuration names values.
+  const dv = w.dnsVerification;
+  if (dv?.txt?.length) new DnsVerificationStack(app, "LifeDeckDnsVerificationStack", { ...standalone, hostedZoneId: w.hostedZoneId, hostedZoneName: w.domain,
+    txt: dv.txt, description: "LifeDeck public sites: search engine domain verification (one TXT record set at the apex)" });
   new WebAccessStack(app, "LifeDeckWebAccessStack", { ...standalone, sites, hostedZoneId: w.hostedZoneId, hostedZoneName: w.domain,
     adminRoleArn: w.adminRoleArn, acmKmsKeyArn, budgetEmail: w.budgetEmail, budgetLimitUsd: Number(w.budgetLimitUsd) || 5, extraBudgetSites: st?.distributionIds ? ["site-stats"] : [],
     description: "LifeDeck public sites: per-site certificates and deployment roles (each scoped to its own stack) and a budget" });

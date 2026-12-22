@@ -63,6 +63,8 @@ jobs:
             ./node_modules/.bin/ts-node --prefer-ts-exts bin/tripdeck.ts > /dev/null)
           node tools/check-site-templates.mjs "$RUNNER_TEMP/web-out"
           node --test tools/test_deploy_site.mjs
+          node --test tools/test_site_stats.mjs
+          node --test tools/test_dns_verification.mjs
       - name: Secret scan (secretlint)
         run: |
           npx --yes -p secretlint@14.1.0 -p @secretlint/secretlint-rule-preset-recommend@13.1.0 secretlint \
