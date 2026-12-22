@@ -16,9 +16,11 @@ const rec = (engine, view, name, ok, detail) => results.push({ engine, view, nam
 
 async function run(engine, view) {
   const browser = await pw[engine].launch();
+  const baseUA = await (async () => { const c = await browser.newContext(), pg = await c.newPage(), ua = await pg.evaluate(() => navigator.userAgent); await c.close(); return ua; })();
   try {
     for (const scheme of view === "desktop" ? ["light", "dark"] : ["light"]) {
-      const ctx = await browser.newContext({ colorScheme: scheme, ...(view === "mobile" ? { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: engine !== "firefox", hasTouch: true } : { viewport: { width: 1280, height: 900 } }) });
+      // Marked as verification traffic, so the site's statistics never count these runs as visits.
+      const ctx = await browser.newContext({ userAgent: `${baseUA} LifeDeckVerification/1`, colorScheme: scheme, ...(view === "mobile" ? { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: engine !== "firefox", hasTouch: true } : { viewport: { width: 1280, height: 900 } }) });
       const page = await ctx.newPage();
       const requests = [], problems = [];
       page.on("request", r => requests.push(r.url()));
