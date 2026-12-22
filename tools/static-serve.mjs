@@ -28,7 +28,7 @@ const fnCode = res.find(r => r.Type === "AWS::CloudFront::Function")?.Properties
 const viewerRequest = fnCode ? new Function(fnCode + "\nreturn handler;")() : null;
 const primary = (dist.Aliases || [])[0];
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2",
-  ".txt": "text/plain", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
+  ".txt": "text/plain", ".xml": "application/xml", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 // HSTS only to the tests' own header checks: over plain local HTTP, WebKit and Firefox would
 // otherwise upgrade every later navigation to HTTPS, which this server doesn't serve.
 let hsts = false;

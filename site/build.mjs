@@ -119,15 +119,29 @@ const NAV = [["/", "Home"], ["/principles/", "Principles"], ["/architecture/", "
 // carries the site's copyright. Names only: no contact details are ever published.
 if (!SITE.author?.name || !SITE.copyright?.year || !SITE.copyright?.holder) throw new Error('site.json: "author" and "copyright" are required');
 const COPYRIGHT = `© ${SITE.copyright.year} ${SITE.copyright.holder}`;
+// The public address. Canonical links, the sitemap and llms.txt are built from it and from the pages
+// actually written below (PUBLISHED), so a new page is listed the moment it is built: no list to maintain.
+if (!/^https:\/\/[a-z0-9.-]+$/.test(SITE.url || "")) throw new Error('site.json: "url" must be the https origin, e.g. "https://lifedeckai.org"');
+const PUBLISHED = new Map();          // path -> { title, description }: every public page, for the sitemap and llms.txt
 function page({ title, htmlTitle, description, path: p, author }, html) {
+  const listed = p.endsWith("/");     // pages live at directory paths; /404.html is not a page to index
+  if (listed) PUBLISHED.set(p, { title, description });
+  const fullTitle = htmlTitle || (p === "/" ? `${SITE.name}: ${SITE.tagline}` : `${title} · ${SITE.name}`);
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === p || (href !== "/" && p.startsWith(href)) ? ' aria-current="page"' : ""}>${label}</a>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(htmlTitle || (p === "/" ? `${SITE.name}: ${SITE.tagline}` : `${title} · ${SITE.name}`))}</title>
+<title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
+${listed ? `<link rel="canonical" href="${esc(SITE.url + p)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(SITE.name)}">
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${esc(SITE.url + p)}">
+<meta name="twitter:card" content="summary">` : `<meta name="robots" content="noindex">`}
 <meta name="referrer" content="no-referrer">
 <meta name="author" content="${esc(author || SITE.author.name)}">
 <meta name="copyright" content="${esc(COPYRIGHT)}">
@@ -210,7 +224,22 @@ for (const a of articles) {
   write(a.path, page({ ...a.meta, path: a.path }, render(a.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${where}`)));
 }
 for (const f of ["style.css", "favicon.svg"]) fs.copyFileSync(path.join(HERE, "assets", f), path.join(OUT, f));
-fs.writeFileSync(path.join(OUT, "robots.txt"), "User-agent: *\nAllow: /\n");
+// Crawlers: everything is allowed (unchanged), with the sitemap's address.
+fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${SITE.url}/sitemap.xml\n`);
+// sitemap.xml: every page built above, at its canonical address (the trailing-slash form the site
+// redirects to). No dates: a lastmod that isn't accurate is worse than none.
+const xml = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const listed = [...PUBLISHED.keys()].sort((a, b) => (a === "/" ? -1 : b === "/" ? 1 : a.localeCompare(b)));
+fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+  listed.map(p => `<url><loc>${xml(SITE.url + p)}</loc></url>`).join("\n") + "\n</urlset>\n");
+// llms.txt (supplementary; the llmstxt.org proposal, not a standard): the same pages, titled and described, in
+// Markdown, so a tool reading the site gets its structure in one request. Built from the same list as the sitemap.
+const sections = [["Overview", p => !/^\/(architecture|ai-best-practices|showcases|projects|articles)\//.test(p)],
+  ["Architecture", p => p.startsWith("/architecture/")], ["AI Best Practices", p => p.startsWith("/ai-best-practices/")],
+  ["Projects and showcases", p => p.startsWith("/projects/") || p.startsWith("/showcases/")], ["Articles", p => p.startsWith("/articles/")]];
+fs.writeFileSync(path.join(OUT, "llms.txt"), `# ${SITE.name}\n\n> ${PUBLISHED.get("/").description}\n\n` +
+  `Open-source software (MIT), self-hosted by its owner; not a commercial product or service. Source: https://github.com/underwoodpeter/lifedeck-platform\n\n` +
+  sections.map(([name, test]) => { const ps = listed.filter(test); return ps.length ? `## ${name}\n\n` + ps.map(p => `- [${PUBLISHED.get(p).title}](${SITE.url + p}): ${PUBLISHED.get(p).description}`).join("\n") + "\n" : ""; }).filter(Boolean).join("\n"));
 
 const files = []; (function walk(d) { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f);
   if (fs.statSync(p).isDirectory()) walk(p); else files.push([path.relative(OUT, p), crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")]); } })(OUT);

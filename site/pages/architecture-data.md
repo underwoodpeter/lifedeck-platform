@@ -1,5 +1,6 @@
 ---
 title: Data
+htmlTitle: Data architecture: record integrity and recovery · LifeDeck
 description: Record integrity through a single writer with revisions and deletion markers; backups, recovery and erasure that stays erased.
 path: /architecture/data/
 ---

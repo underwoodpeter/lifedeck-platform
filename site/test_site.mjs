@@ -86,9 +86,12 @@ test("every internal link resolves to a built page", () => {
   }
 });
 
+// A page's own canonical link (its own address on this site) is a statement about the page, not a
+// resource it loads or a link elsewhere: only that exact link is set aside by the two checks below.
+const ownCanonical = (f, s) => s.replace(`<link rel="canonical" href="https://lifedeckai.org/${path.relative(DIST, f).replace(/index\.html$/, "").split(path.sep).join("/")}">`, "");
 test("nothing runs, tracks, sets cookies or loads from another origin", () => {
   for (const f of html) {
-    const s = read(f), name = path.relative(DIST, f);
+    const s = ownCanonical(f, read(f)), name = path.relative(DIST, f);
     assert.ok(!/<script|<iframe|<object|<embed|<form|\son\w+="/i.test(s), `${name}: script or active content`);
     assert.ok(!/<(link|img|source|video|audio)[^>]+(href|src)="https?:/i.test(s), `${name}: external resource`);
     assert.ok(!/document\.cookie|localStorage|sessionStorage|gtag\(|googletagmanager|google-analytics|plausible\.io|matomo\.|segment\.io|hotjar/i.test(s), `${name}: tracking`);
@@ -149,7 +152,7 @@ test("no personal or infrastructure details are disclosed", () => {
     [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/, "an email address"], [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/, "a UUID"],
     [/\b(i|sg|vpc|subnet)-[0-9a-f]{8,}\b/, "an EC2 identifier"], [/tripdeck/i, "an internal stack or table name"],
   ];
-  for (const f of files.filter(f => /\.(html|css|txt|svg)$/.test(f)))
+  for (const f of files.filter(f => /\.(html|css|txt|svg|xml)$/.test(f)))
     for (const [re, what] of banned) assert.ok(!re.test(read(f)), `${path.relative(DIST, f)}: ${what}`);
 });
 
@@ -229,7 +232,7 @@ function require_sha(f) { return crypto.createHash("sha256").update(fs.readFileS
 const RES = JSON.parse(read(path.join(HERE, "resources.json")));
 test("resources: every external link on every page is an approved resource; every site path in the list is built", () => {
   const approved = new Set(RES.resources.map(r => r.url));
-  for (const f of html) for (const [, href] of read(f).matchAll(/href="(https?:[^"]+)"/g))
+  for (const f of html) for (const [, href] of ownCanonical(f, read(f)).matchAll(/href="(https?:[^"]+)"/g))
     assert.ok(approved.has(href) || approved.has(href.replace(/#.*$/, "")), `${path.relative(DIST, f)} links to ${href}, which isn't in resources.json`);
   for (const r of RES.resources.filter(r => r.url.startsWith("/"))) {
     const target = r.url.endsWith("/") ? path.join(DIST, r.url, "index.html") : path.join(DIST, r.url);
@@ -327,4 +330,61 @@ test("Human Authorization of AI Agents: under AI Best Practices, its title, stat
   assert.match(html, /srcset="\/architecture\/diagrams\/pattern-human-authorization\.dark\.svg"/);
   assert.match(html, /Peter Underwood — Founder and Architect of LifeDeck/);
   assert.match(page("ai-best-practices/index.html"), /<a href="\/ai-best-practices\/human-authorization\/">Human Authorization of AI Agents<\/a>/, "linked from principle 2");
+});
+
+test("discoverability: the sitemap lists every page and only pages, at the canonical address each page declares", () => {
+  const SITE = JSON.parse(fs.readFileSync(path.join(HERE, "site.json"), "utf8"));
+  const built = [];
+  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f === "index.html") built.push("/" + path.relative(DIST, d).split(path.sep).join("/") + (d === DIST ? "" : "/")); } })(DIST);
+  const want = built.map(p => SITE.url + p.replace(/^\/\/$/, "/")).sort();
+  const sitemap = read(path.join(DIST, "sitemap.xml"));
+  assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort();
+  assert.deepEqual(locs, want, "every built page, nothing else (a new page is listed by being built)");
+  assert.ok(locs.length >= 21);
+  for (const loc of locs) {
+    assert.match(loc, /^https:\/\/lifedeckai\.org\/([a-z0-9-]+\/)*$/, `${loc}: the trailing-slash form the site redirects to`);
+    const html = page(loc.replace(SITE.url + "/", "") + "index.html");
+    assert.ok(html.includes(`<link rel="canonical" href="${loc}">`), `${loc}: canonical`);
+    assert.ok(html.includes(`<meta property="og:url" content="${loc}">`), `${loc}: og:url`);
+    assert.doesNotMatch(html, /noindex|nofollow/i, `${loc}: no robots directive`);
+  }
+  assert.ok(!sitemap.includes("404") && !sitemap.includes(".html"), "no error page, no file addresses");
+});
+
+test("discoverability: robots.txt allows everything and names the sitemap; only the error page is noindex; no X-Robots-Tag", () => {
+  const robots = read(path.join(DIST, "robots.txt"));
+  assert.equal(robots, "User-agent: *\nAllow: /\n\nSitemap: https://lifedeckai.org/sitemap.xml\n");
+  assert.match(read(path.join(DIST, "404.html")), /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(read(path.join(DIST, "404.html")), /rel="canonical"/);
+  const cdk = fs.readdirSync(path.join(HERE, "..", "cdk", "lib")).filter(f => f.endsWith(".ts") || f.endsWith(".js"))
+    .map(f => fs.readFileSync(path.join(HERE, "..", "cdk", "lib", f), "utf8")).join("\n");
+  assert.doesNotMatch(cdk, /x-robots-tag/i, "no stack adds a robots header");
+});
+
+test("discoverability: navigation, titles and descriptions", () => {
+  const sitemap = read(path.join(DIST, "sitemap.xml"));
+  const nav = [...page("index.html").matchAll(/<nav aria-label="Site">(.*?)<\/nav>/gs)][0][1];
+  for (const [, href] of nav.matchAll(/href="([^"]+)"/g)) {
+    assert.match(href, /\/$/, `${href}: navigation uses the canonical form`);
+    assert.ok(sitemap.includes(`<loc>https://lifedeckai.org${href}</loc>`), `${href} is in the sitemap`);
+  }
+  const titles = new Map();
+  for (const loc of [...sitemap.matchAll(/<loc>https:\/\/lifedeckai\.org\/([^<]*)<\/loc>/g)].map(m => m[1])) {
+    const html = page(loc + "index.html");
+    const title = html.match(/<title>([^<]+)<\/title>/)[1], desc = html.match(/<meta name="description" content="([^"]+)"/)[1];
+    assert.ok(!titles.has(title), `duplicate title ${title}`); titles.set(title, loc);
+    assert.ok(desc.length >= 60 && desc.length <= 300, `/${loc}: description of ${desc.length} characters`);
+    assert.ok(html.includes(`<meta property="og:title" content="${title}">`), `/${loc}: og:title`);
+  }
+});
+
+test("discoverability: llms.txt (supplementary) lists the same pages, from the same manifest, and nothing private", () => {
+  const llms = read(path.join(DIST, "llms.txt")), sitemap = read(path.join(DIST, "sitemap.xml"));
+  assert.match(llms, /^# LifeDeck\n\n> /);
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  const listed = [...llms.matchAll(/\]\((https:\/\/lifedeckai\.org\/[^)]*)\)/g)].map(m => m[1]);
+  assert.deepEqual([...listed].sort(), [...locs].sort());
+  assert.ok(llms.includes("## AI Best Practices") && llms.includes("/ai-best-practices/human-authorization/"));
+  assert.doesNotMatch(llms, /amazonaws|cloudfront\.net|localhost|\b\d{1,3}(\.\d{1,3}){3}\b|@/);
 });
