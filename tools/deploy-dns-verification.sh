@@ -19,6 +19,9 @@ CFG="${LIFEDECK_CONFIG_DIR:?a private configuration directory}/cdk/config.json"
 DOMAIN=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1])).web.domain)' "$CFG")
 ZONE=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1])).web.hostedZoneId)' "$CFG")
 exists() { aws cloudformation describe-stacks --stack-name "$STACK" --region $REGION > /dev/null 2>&1; }
+# A stack whose only change set was deleted before execution stays in REVIEW_IN_PROGRESS with no
+# resources: its next change set must be a CREATE, not an UPDATE.
+stack_status() { aws cloudformation describe-stacks --stack-name "$STACK" --region $REGION --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo NONE; }
 case "$CMD" in
   plan)
     [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "refusing: the checkout has uncommitted changes" >&2; exit 1; }
@@ -26,7 +29,7 @@ case "$CMD" in
     ( cd "$ROOT/cdk" && CDK_OUTDIR="$OUT" CDK_DEFAULT_ACCOUNT="$ACCT" CDK_DEFAULT_REGION=$REGION ./node_modules/.bin/ts-node --prefer-ts-exts bin/tripdeck.ts > /dev/null )
     [ -f "$OUT/$STACK.template.json" ] || { echo "refusing: no $STACK (web.dnsVerification.txt is empty in the private configuration)" >&2; exit 1; }
     node "$ROOT/tools/check-dns-verification-template.mjs" "$OUT" "$DOMAIN" || exit 1
-    NAME="lifedeck-dns-verification-$(date -u +%Y%m%dT%H%M%SZ)"; TYPE=$(exists && echo UPDATE || echo CREATE)
+    NAME="lifedeck-dns-verification-$(date -u +%Y%m%dT%H%M%SZ)"; case "$(stack_status)" in NONE|REVIEW_IN_PROGRESS) TYPE=CREATE;; *) TYPE=UPDATE;; esac
     aws cloudformation create-change-set --region $REGION --stack-name "$STACK" --change-set-name "$NAME" --change-set-type "$TYPE" \
       --template-body "file://$OUT/$STACK.template.json" --tags Key=lifedeck:site,Value=dns-verification \
       --description "search engine domain verification from $(git -C "$ROOT" rev-parse --short HEAD)" > /dev/null
