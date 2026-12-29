@@ -35,7 +35,7 @@ The app keeps the revision it last saw and sends it back. A refusal is kept as a
 - genuinely identical transactions are all kept;
 - importing the same statement again changes nothing.
 
-A successful parse is not a successful reconciliation. These checks run in the owner's deployment; their source is not yet public.
+A successful parse is not a successful reconciliation. These checks run in the owner's deployment for one card issuer's statements; their source is not yet public. Other accounts aren't covered yet.
 
 **Why it looks like this:** [one writer for records](/architecture/decisions/#dd-03-one-writer-for-records).
 

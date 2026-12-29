@@ -394,7 +394,7 @@ test("discoverability: llms.txt (supplementary) lists the same pages, from the s
 test("financial reconciliation: the showcase and the article say what is invented, what is deployed and what isn't", () => {
   const s = page("showcases/financial-reconciliation/index.html");
   assert.match(s, /invented amounts and generic parties/);
-  for (const w of ["Implemented, in the public preview v0.1.0", "Deployed, source not yet public", "Tested, not deployed", "Coverage is incomplete"]) assert.ok(s.includes(w), w);
+  for (const w of ["Implemented, in the public preview v0.1.0", "Deployed, source not yet public", "Tested, not deployed", "supported layouts only", "Coverage is incomplete"]) assert.ok(s.includes(w), w);
   assert.match(page("showcases/index.html"), /href="\/showcases\/financial-reconciliation\/"/);
   const a = page("articles/why-accurate-personal-data-is-not-enough/index.html");
   assert.match(a, /figures invented/); assert.match(a, /<p class="meta">Peter Underwood · 28 December 2026<\/p>/);
@@ -405,5 +405,5 @@ test("financial reconciliation: the showcase and the article say what is invente
 test("claims stay qualified: scans, isolation and model controls aren't presented as proof or blanket coverage", () => {
   for (const f of files.filter(f => /\.(html|svg)$/.test(f))) assert.doesNotMatch(read(f), /holds? no personal data|carries no personal data|holds synthetic data only, keeps/i, path.relative(DIST, f));
   const s = page("security/index.html");
-  assert.match(s, /What these controls don't cover/); assert.match(s, /passing a scan isn't proof/); assert.match(s, /doesn't by itself prove/);
+  assert.match(s, /What these controls don't cover/); assert.match(s, /images, such as screenshots, aren't checked/); assert.match(s, /can still reach a model/); assert.match(s, /passing a scan isn't proof/); assert.match(s, /doesn't by itself prove/);
 });

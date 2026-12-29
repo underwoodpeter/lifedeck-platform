@@ -71,10 +71,10 @@ As of 28 December 2026:
 | Part | Status |
 |---|---|
 | Bills kept apart from the payments made against them; card fees counted once | Implemented, in the public preview v0.1.0 |
-| Statement completeness checks; identical purchases kept; repeat imports change nothing | Deployed, source not yet public |
+| Statement completeness checks; identical purchases kept; repeat imports change nothing | Deployed, source not yet public; one card issuer's statements |
 | A statement balance never treated as a payment; a bill and its card charge counted once | Deployed, source not yet public |
 | Spending and cash-flow reports calculated from financial transactions first | Tested, not deployed |
-| Recognized financial statements kept from AI models in the separate mail companion | Deployed, source not yet public; supported layouts only |
+| Contents of recognized financial statements kept from AI models, in the separate mail companion | Deployed, source not yet public; supported layouts only ([limits](/security/#ai-and-automation)) |
 
 - **Coverage is incomplete.** Not every account is included. Some direct payments are inferred or estimated, and unresolved evidence waits for review.
 - **Matching isn't universally correct.** The checks establish that a statement was read completely, not that every purchase has the right purpose or category.
