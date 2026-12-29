@@ -407,3 +407,27 @@ test("claims stay qualified: scans, isolation and model controls aren't presente
   const s = page("security/index.html");
   assert.match(s, /What these controls don't cover/); assert.match(s, /images, such as screenshots, aren't checked/); assert.match(s, /can still reach a model/); assert.match(s, /passing a scan isn't proof/); assert.match(s, /doesn't by itself prove/);
 });
+
+// Conceptual illustrations (owner request, 28 Dec 2026): the idea, for a reader with no technical knowledge.
+test("conceptual illustrations: placed where they belong, four variants each, inert, described, and free of implementation detail", async () => {
+  const { concepts, VARIANTS } = await import("./concepts/concepts.mjs");
+  assert.deepEqual(concepts.map(c => c.id), ["intelligence-endures", "information-to-intelligence"]);
+  for (const c of concepts) for (const [suffix, , phone] of VARIANTS) {
+    const name = `${c.id}${suffix}.svg`, svg = read(path.join(DIST, "concepts", name));
+    assert.ok(!/<script|<style|style=|\bon\w+=|<foreignObject|href=/i.test(svg), `${name} is inert`);
+    assert.match(svg, /role="img"/); assert.match(svg, /<title id="t">[^<]+<\/title>/); assert.match(svg, /<desc id="d">[^<]{200,}<\/desc>/);
+    assert.match(svg, phone ? /viewBox="0 0 360 / : /viewBox="0 0 720 /);
+    assert.ok(Math.min(...[...svg.matchAll(/font-size="([\d.]+)"/g)].map(m => +m[1])) >= (phone ? 13 : 16), `${name}: readable text`);
+    assert.doesNotMatch(svg.replace(/<[^>]+>/g, " "), /AWS|Amazon|Bedrock|Lambda|DynamoDB|database|\bS3\b|Claude|GPT|v?\d+\.\d+\.\d+|undefined|NaN/i, `${name} shows the idea, not the implementation`);
+  }
+  const home = page("index.html"), article = page("articles/why-accurate-personal-data-is-not-enough/index.html");
+  const at = (h, s) => { const i = h.indexOf(s); assert.ok(i >= 0, s); return i; };
+  const one = at(home, 'src="/concepts/intelligence-endures.svg"'), two = at(home, 'src="/concepts/information-to-intelligence.svg"');
+  assert.ok(at(home, "without their authority") < one && one < at(home, "It is built on four commitments"), "the first follows the introduction");
+  assert.ok(at(home, "<strong>Model independence.</strong>") < two && two < at(home, 'id="beyond-personal-information"'), "the second follows the four commitments");
+  at(article, 'src="/concepts/information-to-intelligence.svg"');
+  for (const h of [home, article]) for (const p of h.match(/<picture class="concept">.*?<\/picture>/g)) {
+    assert.equal((p.match(/<source /g) || []).length, 3); assert.match(p, /alt="[^"]{200,}"/);
+    for (const [, f] of p.matchAll(/(?:srcset|src)="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(DIST, f)), f);
+  }
+});

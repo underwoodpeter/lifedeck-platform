@@ -9,12 +9,16 @@ path: /
 
 LifeDeck keeps the records of a life in one place: trips, documents, policies, bills and cash flow, loyalty programs, personal items, the home's network and power, and medical history. It learns from its owner's own decisions, and nothing acts on the owner's behalf without their authority.
 
+![AI models change. Your personal intelligence endures.](/concepts/intelligence-endures.svg)
+
 It is built on four commitments:
 
 - **Individual ownership.** Your records, your accumulated knowledge and the decisions you have taught it belong to you, and stay exportable, recoverable and transferable.
 - **Privacy.** Each instance runs in its owner's own AWS account. There is no LifeDeck service in between, and no one else holds a copy.
 - **Data sovereignty.** Your data, compute and keys stay in your account, under your control, stored in the region you choose.
 - **Model independence.** AI models sit behind one model-neutral layer. Any listed model can take any task, models can be compared before they are trusted, and none is essential to keeping what LifeDeck has learned.
+
+![How personal information becomes personal intelligence](/concepts/information-to-intelligence.svg)
 
 ## Beyond personal information
 

@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import { render } from "./md.mjs";
 import { diagrams, renderSVG } from "./architecture/diagrams.mjs";
+import { concepts, renderConcept, VARIANTS } from "./concepts/concepts.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "..");
@@ -201,10 +202,23 @@ const pictures = html => html.replace(/<img src="\/architecture\/diagrams\/([a-z
   const src = `/architecture/diagrams/${id}.svg`;
   return `<a class="diagram" href="${src}"><picture><source media="(prefers-color-scheme: dark)" srcset="/architecture/diagrams/${id}.dark.svg"><img src="${src}" alt="${alt}" loading="lazy"></picture></a>`;
 });
+// Conceptual illustrations (site/concepts/concepts.mjs): wide and phone layouts, light and dark. A page
+// or article shows one as ![title](/concepts/<id>.svg); its alt text is the illustration's description.
+fs.mkdirSync(path.join(OUT, "concepts"), { recursive: true });
+const CONCEPTS = new Map(concepts.map(d => [d.id, { d, size: Object.fromEntries(VARIANTS.map(([suffix, theme, phone]) => {
+  const { svg, width, height } = renderConcept(d, theme, phone);
+  fs.writeFileSync(path.join(OUT, "concepts", `${d.id}${suffix}.svg`), svg);
+  return [suffix, `width="${width}" height="${height}"`];
+})) }]));
+const illustrations = html => html.replace(/<img src="\/concepts\/([a-z-]+)\.svg" alt="[^"]*" loading="lazy">/g, (m, id) => {
+  const c = CONCEPTS.get(id); if (!c) throw new Error(`no conceptual illustration "${id}"`);
+  const source = (media, suffix) => `<source media="${media}" srcset="/concepts/${id}${suffix}.svg" ${c.size[suffix]}>`;
+  return `<picture class="concept">${source("(max-width: 640px) and (prefers-color-scheme: dark)", ".phone.dark")}${source("(max-width: 640px)", ".phone")}${source("(prefers-color-scheme: dark)", ".dark")}<img src="/concepts/${id}.svg" ${c.size[""]} alt="${esc(`${c.d.title}${c.d.title.endsWith(".") ? "" : "."} ${c.d.desc}`)}"></picture>`;
+});
 for (const f of fs.readdirSync(path.join(HERE, "pages")).filter(f => f.endsWith(".md"))) {
   const { meta, body: md } = parse(path.join(HERE, "pages", f));
   if (!meta.path) throw new Error(`${f}: path missing`);
-  write(meta.path, page(meta, pictures(render(body(md)))));
+  write(meta.path, page(meta, illustrations(pictures(render(body(md))))));
 }
 for (const s of showcases) {
   const records = s.records.length
@@ -226,7 +240,7 @@ for (const p of projects) {
 for (const a of articles) {
   const by = `${esc(a.meta.author || SITE.author.name)} · `;
   const where = a.meta.published ? `<p class="meta">${by}${esc(longDate(a.meta.date))} · First published at <a href="${esc(a.meta.published)}" rel="noopener noreferrer">${esc(new URL(a.meta.published).host)}</a></p>` : `<p class="meta">${by}${esc(longDate(a.meta.date))}</p>`;
-  write(a.path, page({ ...a.meta, path: a.path }, render(a.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${where}`)));
+  write(a.path, page({ ...a.meta, path: a.path }, illustrations(render(a.body)).replace(/(<h1>.*?<\/h1>)/, `$1\n${where}`)));
 }
 for (const f of ["style.css", "favicon.svg"]) fs.copyFileSync(path.join(HERE, "assets", f), path.join(OUT, f));
 // Crawlers: everything is allowed (unchanged), with the sitemap's address.

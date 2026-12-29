@@ -42,6 +42,8 @@ A system that accepts personal knowledge should not abandon documentary evidence
 
 This is where a personal system becomes more than a filing cabinet. It can accumulate contextual understanding while retaining the means to correct and challenge it.
 
+![How personal information becomes personal intelligence](/concepts/information-to-intelligence.svg)
+
 ## Intelligence must endure beyond the model
 
 Today's most capable artificial intelligence models will eventually be replaced. Applications, cloud services and storage systems will change. A person's life, however, may span decades of records, relationships and decisions.
