@@ -22,6 +22,7 @@ Each decision below records the choice, the alternatives considered, why the cho
 | [DD-10: Public code, private configuration](#dd-10-public-code-private-configuration) | Implemented |
 | [DD-11: Erasure that stays erased](#dd-11-erasure-that-stays-erased) | Experimental (synthetic data only) |
 | [DD-12: Companions with their own boundaries](#dd-12-companions-with-their-own-boundaries) | Implemented |
+| [DD-13: Reconcile economic events, not documents](#dd-13-reconcile-economic-events-not-documents) | Partly implemented; reporting tested, not deployed |
 
 ## DD-01: One owner, one account
 
@@ -95,7 +96,7 @@ Each decision below records the choice, the alternatives considered, why the cho
 
 ## DD-07: Model independence
 
-- **Decision:** every AI task goes through one model layer on Amazon Bedrock's model-neutral API, called through the owner's own AWS account. The owner chooses the model per task. A shadow model and frozen evaluation datasets compare models before a change. Protected values in the text are masked before it is sent, images and PDFs go only with the owner's authorization, and answers are parsed as data, never followed as instructions.
+- **Decision:** every AI task in the platform goes through one model layer on Amazon Bedrock's model-neutral API, called through the owner's own AWS account. The owner chooses the model per task. A shadow model and frozen evaluation datasets compare models before a change. In the platform's own model layer, protected values in the text are masked before it is sent, and images and PDFs go only with the owner's authorization. Answers are parsed as data, never followed as instructions.
 - **Alternatives:** calling one vendor's API directly from each feature.
 - **Why:**
   - models change quickly, and no single model should be load-bearing;
@@ -103,7 +104,8 @@ Each decision below records the choice, the alternatives considered, why the cho
   - evaluation makes a switch a measured decision.
 - **Trade-offs:**
   - the lowest common denominator across models;
-  - some vendor-specific features are unused.
+  - some vendor-specific features are unused;
+  - a separate companion, such as a mail agent, has its own path to models, so the platform's controls can't be assumed to cover it.
 
 ## DD-08: Owner-only until sharing is rebuilt
 
@@ -140,7 +142,7 @@ Each decision below records the choice, the alternatives considered, why the cho
   - keeping everything private.
 - **Why:**
   - the code is worth sharing, and the owner's data never is;
-  - the export and its scans make "nothing personal in public" a checked property, not a habit.
+  - the export and its scans make "nothing personal in public" something that is checked, not a habit. A passing scan lowers the risk; it doesn't prove that nothing personal is there.
 - **Trade-offs:**
   - two repositories to keep in step;
   - public history is a series of exports, not every development commit.
@@ -162,7 +164,26 @@ Each decision below records the choice, the alternatives considered, why the cho
 - **Decision:** companion applications are separate projects with their own security boundaries:
   - **LifeDeck Admin** manages the owner's administrative sessions from an iPhone or iPad. It has no public endpoint, keeps its keys in the device's secure hardware, signs every request, and asks for Face ID for every change.
   - **LifeDeck OpenClaw** showed an agent reading a deliberately limited guest view, unable to change anything.
-  - **The public website and demo** hold no personal data, and are deployed by roles that can change only their own site.
+  - **The public website and demo** are built on synthetic data, have no access to the owner's instance, and are deployed by roles that can change only their own site.
 - **Alternatives:** building these into the platform.
 - **Why:** each companion has a different threat model. Separate boundaries keep a flaw in one from reaching the others or the owner's records.
 - **Trade-offs:** more projects to maintain, and some duplication.
+
+## DD-13: Reconcile economic events, not documents
+
+- **Decision:** a payment notice, a statement transaction, a receipt and a booking can all describe one expense. The evidence is kept separately, and every report is calculated from unique, reconciled events. Posted financial transactions are authoritative for payment amounts; a substantiated provisional payment stands in until one is posted. Relationships the owner confirms can decide whose expense it was.
+- **Alternatives:**
+  - adding up bills and charges;
+  - accepting matches for a particular merchant without independent evidence;
+  - deleting documents that look like duplicates;
+  - leaving the authoritative calculation to a language model.
+- **Why:**
+  - accurate records can overlap, repeat, refer to different accounts or leave out meaning;
+  - spending, cash needs and obligations are different measures, and one total can't answer for all three.
+- **Trade-offs:**
+  - explicit uncertainty, and reconciliation work;
+  - account coverage has to be tracked;
+  - the owner is sometimes asked to review;
+  - completeness checks don't establish every category or purpose.
+- **Status:** partly implemented. Bills kept apart from payments are in the public preview. Statement checks and counting a card-paid bill once are deployed in the owner's instance, source not yet public. Reports calculated from transactions first are tested, not deployed.
+- **In depth:** [the finance model](/architecture/data/model/#finance) and the [financial reconciliation showcase](/showcases/financial-reconciliation/).

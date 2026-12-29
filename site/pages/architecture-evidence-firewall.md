@@ -32,6 +32,16 @@ Only one of these passes the Evidence Firewall into the evidence that learning u
 | An agent's or companion's action | No | It has no authority of its own |
 | Imported or ingested data | No | Information, not a decision |
 
+## Facts, authority and learning
+
+"Not evidence for learning" doesn't mean "not evidence of anything". Three things stay apart:
+
+- **A document can support a fact.** A statement shows that a payment was made. It doesn't authorize an action, and it isn't an example from which automation may learn to do more.
+- **The owner's explicit decision can establish context** for the case it addresses, such as who funded a purchase. It holds within that scope: a correction to one event never becomes a rule for the whole merchant.
+- **Matching isn't rejecting.** Linking a receipt to the payment it describes doesn't mean the owner dismissed the receipt, and must not be learned as a dismissal.
+
+Confirmed context is reused within its scope, and conflicting new evidence goes back to the owner. The [financial reconciliation showcase](/showcases/financial-reconciliation/) shows why this matters.
+
 ## How it is built
 
 - **The decision journal** records every Inbox decision with its actor and authority, and a permanent completion record. It is the only source of evidence.

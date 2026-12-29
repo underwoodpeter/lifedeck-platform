@@ -35,8 +35,13 @@ function parse(file) {
   return { meta, body: m[2] };
 }
 
-const articles = fs.readdirSync(path.join(HERE, "articles")).filter(f => f.endsWith(".md") && f !== "README.md").sort().reverse()
-  .map(f => { const a = parse(path.join(HERE, "articles", f)); return { ...a, slug: f.replace(/\.md$/, ""), path: `/articles/${f.replace(/\.md$/, "")}/` }; });
+const articles = fs.readdirSync(path.join(HERE, "articles")).filter(f => f.endsWith(".md") && f !== "README.md")
+  .map(f => { const a = parse(path.join(HERE, "articles", f)); return { ...a, slug: f.replace(/\.md$/, ""), path: `/articles/${f.replace(/\.md$/, "")}/` }; })
+  .sort((a, b) => String(b.meta.date).localeCompare(String(a.meta.date)));   // newest first
+
+// An article's date is ISO in its front matter (it sorts) and written out on the page.
+const longDate = d => { const t = new Date(`${d}T00:00:00Z`); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(t)) throw new Error(`article date "${d}" must be YYYY-MM-DD`);
+  return t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); };
 
 // Showcases: demonstrations, research projects and competition submissions built on LifeDeck.
 const KINDS = ["Demonstration", "Research project", "Competition submission"];
@@ -108,7 +113,7 @@ function resourcesDirectory() {
   const legend = Object.entries(RES.statuses).map(([, t]) => `- ${t}`).join("\n");
   return `Statuses:\n\n${legend}\n\n` + RES.categories.map(c => {
     const items = c.source === "articles"
-      ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`)
+      ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${longDate(a.meta.date)}). ${a.meta.summary || ""}`)
       : RES.resources.filter(r => r.category === c.id).map(resourceItem);
     return `## ${c.title}\n\n${items.length ? items.join("\n") : c.empty || "None yet."}`;
   }).join("\n\n");
@@ -168,7 +173,7 @@ function body(md) {
   .replace(/\{\{resources\}\}/g, () => resourcesDirectory())
   .replace(/\{\{byline\}\}/g, () => `*${SITE.author.name} — ${SITE.author.role}*`)
   .replace(/\{\{articles\}\}/g, () => articles.length
-    ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${a.meta.date}). ${a.meta.summary || ""}`).join("\n")
+    ? articles.map(a => `- **[${a.meta.title}](${a.path})** (${longDate(a.meta.date)}). ${a.meta.summary || ""}`).join("\n")
     : "No articles have been published here yet.")
   .replace(/\{\{projects\}\}/g, () => projects.length
     ? projects.map(p => `- **[${p.meta.title}](${p.path})**, version ${p.meta.version} (${p.meta.status}). ${p.meta.summary}`).join("\n")
@@ -206,7 +211,7 @@ for (const s of showcases) {
     ? s.records.map(r => `- **[${r.meta.title}](${r.path})**, version ${r.meta.version} (${r.meta.date}). Source: ${r.meta.source}.`).join("\n")
     : "No historical record has been preserved here yet.";
   const head = `<p class="meta">${esc(s.meta.kind)} · ${esc(s.meta.date)} · ${esc(s.meta.status || "")}</p>`;
-  write(s.path, page({ ...s.meta, path: s.path }, render(body(s.body).replace(/\{\{records\}\}/g, records)).replace(/(<h1>.*?<\/h1>)/, `$1\n${head}`)));
+  write(s.path, page({ ...s.meta, path: s.path }, pictures(render(body(s.body).replace(/\{\{records\}\}/g, records))).replace(/(<h1>.*?<\/h1>)/, `$1\n${head}`)));
   for (const r of s.records) {
     const note = `<p class="record">Historical record, preserved as it was on ${esc(r.meta.date)} (version ${esc(r.meta.version)}). It is never edited; later changes appear on <a href="${s.path}">the showcase page</a>. SHA-256 of the record: <code>${r.hash}</code></p>`;
     write(r.path, page({ ...r.meta, path: r.path }, render(r.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${note}`)));
@@ -220,7 +225,7 @@ for (const p of projects) {
 }
 for (const a of articles) {
   const by = `${esc(a.meta.author || SITE.author.name)} · `;
-  const where = a.meta.published ? `<p class="meta">${by}${esc(a.meta.date)} · First published at <a href="${esc(a.meta.published)}" rel="noopener noreferrer">${esc(new URL(a.meta.published).host)}</a></p>` : `<p class="meta">${by}${esc(a.meta.date)}</p>`;
+  const where = a.meta.published ? `<p class="meta">${by}${esc(longDate(a.meta.date))} · First published at <a href="${esc(a.meta.published)}" rel="noopener noreferrer">${esc(new URL(a.meta.published).host)}</a></p>` : `<p class="meta">${by}${esc(longDate(a.meta.date))}</p>`;
   write(a.path, page({ ...a.meta, path: a.path }, render(a.body).replace(/(<h1>.*?<\/h1>)/, `$1\n${where}`)));
 }
 for (const f of ["style.css", "favicon.svg"]) fs.copyFileSync(path.join(HERE, "assets", f), path.join(OUT, f));

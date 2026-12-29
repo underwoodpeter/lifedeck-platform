@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT || "playwright");
 const [base, shots] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
-const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"],
+const PAGES = [["/", "home"], ["/principles/", "principles"], ["/showcases/", "showcases"], ["/showcases/openclaw/", "showcase-openclaw"], ["/showcases/financial-reconciliation/", "showcase-financial-reconciliation"], ["/articles/why-accurate-personal-data-is-not-enough/", "article-accurate-data"], ["/projects/", "projects"], ["/projects/lifedeck-admin/", "project-lifedeck-admin"], ["/security/", "security"], ["/articles/", "articles"], ["/faq/", "faq"], ["/resources/", "resources"],
   ["/architecture/", "architecture"], ["/architecture/instance/", "architecture-instance"], ["/architecture/data/", "architecture-data"],
   ["/architecture/intelligence/", "architecture-intelligence"], ["/architecture/delivery/", "architecture-delivery"], ["/architecture/evidence-firewall/", "architecture-evidence-firewall"], ["/architecture/data/model/", "architecture-data-model"], ["/architecture/data/storage/", "architecture-data-storage"], ["/ai-best-practices/", "ai-best-practices"], ["/ai-best-practices/human-authorization/", "ai-human-authorization"], ["/architecture/decisions/", "architecture-decisions"]];
 const results = [];

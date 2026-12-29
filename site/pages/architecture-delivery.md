@@ -24,6 +24,8 @@ How code reaches production matters as much as the code. LifeDeck keeps develope
 
 Routine releases can run inside a release window the owner opens. A rollback also goes through the publisher, which applies the rollback rules: storage compatibility, never just an older tag. An independent release verifier and app-only publication are planned.
 
-**What this does not claim:** the independent release verifier isn't installed. Today's protection of public repositories is the scanning gate on every publishing checkout, and repository settings that require a pull request with passing checks.
+**What this does not claim:** passing the export's scans lowers the risk of publishing something private; it isn't proof that nothing private is there, and generated files such as built app bundles need the same review as source. The independent release verifier isn't installed. Today's protection of public repositories is the scanning gate on every publishing checkout, and repository settings that require a pull request with passing checks.
+
+**Before anything is replaced (tested, not claimed for every component):** a check identifies what production is actually running, from the running software itself and not from a branch name or the newest folder. It refuses a release that isn't built on that version, so an older base can't silently undo a fix. Returning to the previous version after a failed start has been tested, but a simulated rollback isn't a restoration test on real infrastructure.
 
 **Why it looks like this:** [an owner-approved publisher](/architecture/decisions/#dd-09-an-owner-approved-publisher), [public code, private configuration](/architecture/decisions/#dd-10-public-code-private-configuration).

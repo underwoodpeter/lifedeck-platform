@@ -29,6 +29,14 @@ A stale save can't bring a deleted record back. A restore happens only through a
 
 The app keeps the revision it last saw and sends it back. A refusal is kept as a conflict, never retried blindly.
 
+**What this does not claim:** guarded writes protect records from stale, repeated or conflicting saves. They don't show that an import was complete. For financial statements that takes separate checks:
+- the statement's own arithmetic adds up;
+- each opening balance continues from the previous closing balance, and gaps in coverage are reported;
+- genuinely identical transactions are all kept;
+- importing the same statement again changes nothing.
+
+A successful parse is not a successful reconciliation. These checks run in the owner's deployment; their source is not yet public.
+
 **Why it looks like this:** [one writer for records](/architecture/decisions/#dd-03-one-writer-for-records).
 
 ## Backups, recovery and erasure

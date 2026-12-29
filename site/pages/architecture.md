@@ -34,11 +34,11 @@ Every record has one guarded writer. Recovery is designed never to undo an erasu
 
 ## LifeDeck in context
 
-![LifeDeck in context: the owner's devices, the LifeDeck instance in the owner's own AWS account with AI inference on Amazon Bedrock, backups and the experimental knowledge graph, and the public website, demo and OpenClaw showcase, which hold no personal data and have no connection to the owner's private instance.](/architecture/diagrams/context.svg)
+![LifeDeck in context: the owner's devices, the LifeDeck instance in the owner's own AWS account with AI inference on Amazon Bedrock, backups and the experimental knowledge graph, and the public website, demo and OpenClaw showcase, which are built on synthetic data and have no connection to the owner's private instance.](/architecture/diagrams/context.svg)
 
 *Source: {{link:platform-v010|lifedeck-platform v0.1.0}} (`5822b9f`, 13 December 2026); the public sites from lifedeck-platform `e8cb8e2`; {{link:admin-v100|LifeDeck Admin v1.0.0}}; {{link:openclaw-source|OpenClaw tag challenge-demo}} (`a0c69b7`). Checked against source: 22 December 2026. Full size: [light](/architecture/diagrams/context.svg) · [dark](/architecture/diagrams/context.dark.svg).*
 
-**Text description.** The owner uses the web app and, optionally, LifeDeck Admin on an iPhone or iPad. The LifeDeck instance runs entirely in the owner's own AWS account: the app, its API, its data, its Inbox, its backups, and AI inference on Amazon Bedrock through the owner's own AWS account. An optional mail agent on the owner's computer sends proposals to the Inbox with a companion key, never the owner's authority; it doesn't decide on them or change records. LifeDeck Admin talks only to the owner's own computer over a private network, never to a public endpoint. The public website, the public demo and the OpenClaw showcase hold no personal data and have no connection to the owner's private instance. The OpenClaw showcase is a frozen competition submission that ran against its own separate demonstration instance.
+**Text description.** The owner uses the web app and, optionally, LifeDeck Admin on an iPhone or iPad. The LifeDeck instance runs entirely in the owner's own AWS account: the app, its API, its data, its Inbox, its backups, and AI inference on Amazon Bedrock through the owner's own AWS account. An optional mail agent on the owner's computer sends proposals to the Inbox with a companion key, never the owner's authority; it doesn't decide on them or change records. LifeDeck Admin talks only to the owner's own computer over a private network, never to a public endpoint. The public website, the public demo and the OpenClaw showcase are built on synthetic data and have no connection to the owner's private instance. The OpenClaw showcase is a frozen competition submission that ran against its own separate demonstration instance.
 
 ## An architecture with reference implementations
 
@@ -68,7 +68,26 @@ These concepts are the architecture's requirements. They aren't all guarantees y
 | **Governed Execution** | Controls consequential actions | [Intelligence](/architecture/intelligence/), [DD-06](/architecture/decisions/#dd-06-automation-earns-trust-in-shadow) |
 | **Model Independence** | Prevents dependence on a particular AI provider | [Intelligence](/architecture/intelligence/#model-independence-and-the-ai-boundary), [DD-07](/architecture/decisions/#dd-07-model-independence) |
 | **Erasure Integrity** | Prevents recovery from resurrecting erased information | [Data](/architecture/data/#backups-recovery-and-erasure), [DD-11](/architecture/decisions/#dd-11-erasure-that-stays-erased) |
+| **Contextual Reconciliation** | Resolves overlapping records into one event, and answers each question from it | [Below](#contextual-reconciliation), [DD-13](/architecture/decisions/#dd-13-reconcile-economic-events-not-documents) |
 | **Owner-Controlled Publication** | Separates software development from deployment authority | [Delivery](/architecture/delivery/), [DD-09](/architecture/decisions/#dd-09-an-owner-approved-publisher) |
+
+### Contextual Reconciliation
+
+**Purpose:** keep several independent records of one economic or personal event, resolve how they relate, and derive the right answer for the question being asked.
+
+**What it requires:**
+- **Stable identity** for an event, a payment instrument and a funding account, including aliases and replacements.
+- **Original sources kept,** unless the owner erases them. Real repeated events are never confused with retries.
+- **Kinds of claim kept apart:** facts, proposed relationships, owner-confirmed assertions, estimates and unresolved conflicts.
+- **Authority per claim:** a posted statement establishes a payment; an invoice establishes an obligation; the owner can establish intent, beneficial ownership or third-party funding.
+- **Matching on adequate evidence,** never on amount or merchant alone, allowing for partial and combined payments, rewards and refunds.
+- **Interpretation by purpose:** personal expense, liability settlement, income, internal transfer, tax or spending funded by someone else.
+- **Views that can be rebuilt** deterministically, labelled with their coverage and any provisional values. A repeated import neither drops nor invents events.
+- **Decisions with their history:** scope, time, source and reason. A correction supersedes an assertion; it doesn't rewrite the source.
+- **Explicit scope** before a confirmed fact becomes a general rule.
+- **Minimal disclosure to models:** deterministic checks and owner review work without any model.
+
+**Status:** an architecture requirement, only partly implemented. The [financial reconciliation showcase](/showcases/financial-reconciliation/) says which parts are in the public preview, deployed privately, or tested and not deployed. It doesn't mean that the experimental knowledge graph holds personal records.
 
 **Planned:** a LifeDeck Architecture Reference, versioned independently of the software releases, built on this vocabulary.
 
@@ -78,6 +97,7 @@ Every diagram marks each part with an outline style **and** a word, never by col
 
 - **Implemented:** in the public preview release ({{link:platform-v010|lifedeck-platform v0.1.0}}) and in the owner's deployment.
 - **Deployed, source not yet public:** running in the owner's deployment (releases v0.1.1 and v0.1.2, December 2026). The source will be published in a later public release.
+- **Tested, not deployed:** built and tested in private development, not yet running in the owner's deployment or in a public release. Used in text; no diagram shows such a part yet.
 - **Experimental:** implemented but deliberately limited: running in shadow mode (it records what it would do and does nothing), or holding synthetic data only.
 - **Disabled:** present in the code and switched off.
 - **Planned:** designed or intended, not implemented. Nothing planned is presented as a protection.
@@ -94,7 +114,7 @@ Each diagram names the source it was drawn from and the date it was last checked
 - **[Intelligence](/architecture/intelligence/):** decisions, learning and automation under the owner's authority, and model independence.
 - **[The Evidence Firewall](/architecture/evidence-firewall/):** the principle that decides what counts as evidence for learning.
 - **[Delivery](/architecture/delivery/):** from public source to the owner's production, and how public code is kept free of private data.
-- **[Design decisions](/architecture/decisions/):** twelve significant choices, the alternatives considered, the reasons and the trade-offs.
+- **[Design decisions](/architecture/decisions/):** thirteen significant choices, the alternatives considered, the reasons and the trade-offs.
 - **Future architecture:** directions under consideration are kept in a separate {{link:future-architecture|planning document}}. Nothing in it is implemented or scheduled unless these pages say so.
 
 ## Diagram downloads
@@ -119,4 +139,5 @@ Every diagram is a standalone SVG, in a light and a dark version, with its own t
 - Property, vehicles and home: [light](/architecture/diagrams/data-home.svg) · [dark](/architecture/diagrams/data-home.dark.svg)
 - Temporal knowledge graph: [light](/architecture/diagrams/data-graph.svg) · [dark](/architecture/diagrams/data-graph.dark.svg)
 - Governance, authority and evidence: [light](/architecture/diagrams/data-governance.svg) · [dark](/architecture/diagrams/data-governance.dark.svg)
+- Contextual reconciliation (conceptual): [light](/architecture/diagrams/pattern-reconciliation.svg) · [dark](/architecture/diagrams/pattern-reconciliation.dark.svg)
 - Reference implementation on Amazon DynamoDB: [light](/architecture/diagrams/data-dynamodb.svg) · [dark](/architecture/diagrams/data-dynamodb.dark.svg)
