@@ -109,6 +109,6 @@ The objective is to allow AI agents to remain productive while preserving meanin
 
 This pattern is independent of LifeDeck and can be implemented using alternative applications, infrastructure providers, operating systems and AI platforms.
 
-**Related:** [AI Best Practices](/ai-best-practices/), [the Evidence Firewall](/architecture/evidence-firewall/), [decisions, learning and automation](/architecture/intelligence/), and [LifeDeck Admin](/projects/lifedeck-admin/).
+**Related:** [AI Best Practices](/ai-best-practices/), [the Evidence Firewall](/architecture/evidence-firewall/), [decisions, learning and automation](/architecture/intelligence/), [LifeDeck Admin](/projects/lifedeck-admin/), and a companion distinction, between knowing and being permitted, in the [financial reconciliation showcase](/showcases/financial-reconciliation/).
 
 {{byline}}

@@ -22,11 +22,11 @@ export const diagrams = [
   {
     id: "context", width: W, height: 560,
     title: "LifeDeck in context",
-    desc: "The owner uses the web app and, optionally, LifeDeck Admin on an iPhone or iPad. The LifeDeck instance runs entirely in the owner's own AWS account: the app, its API, its data, its Inbox, its backups, and AI inference on Amazon Bedrock through the owner's own AWS account. An optional mail agent on the owner's computer sends proposals to the Inbox with a companion key, never the owner's authority; it doesn't decide on them or change records. LifeDeck Admin talks only to the owner's own computer over a private network, never to a public endpoint. The public website, the public demo and the OpenClaw showcase hold no personal data and have no connection to the owner's private instance. The OpenClaw showcase is a frozen competition submission that ran against its own separate demonstration instance.",
+    desc: "The owner uses the web app and, optionally, LifeDeck Admin on an iPhone or iPad. The LifeDeck instance runs entirely in the owner's own AWS account: the app, its API, its data, its Inbox, its backups, and AI inference on Amazon Bedrock through the owner's own AWS account. An optional mail agent on the owner's computer sends proposals to the Inbox with a companion key, never the owner's authority; it doesn't decide on them or change records. LifeDeck Admin talks only to the owner's own computer over a private network, never to a public endpoint. The public website, the public demo and the OpenClaw showcase are built on synthetic data and have no connection to the owner's private instance. The OpenClaw showcase is a frozen competition submission that ran against its own separate demonstration instance.",
     groups: [
       { x: 20, y: 50, w: 230, h: 460, label: "The owner" },
       { x: 280, y: 50, w: 400, h: 460, label: "The owner's own AWS account" },
-      { x: 710, y: 50, w: 230, h: 460, label: "Public, no personal data" },
+      { x: 710, y: 50, w: 230, h: 460, label: "Public, synthetic by design" },
     ],
     boxes: [
       { id: "web", x: 40, y: 90, w: 190, h: 70, label: "Web app", lines: ["any browser"], status: "context" },
@@ -154,7 +154,7 @@ export const diagrams = [
   {
     id: "access", width: W, height: 560,
     title: "Access and privacy boundaries",
-    desc: "Each LifeDeck instance runs in its owner's own AWS account, with no LifeDeck service in between. The owner signs in; API Gateway checks the token before any code runs, and every route then identifies the owner positively and refuses every other account before any lookup. That owner-only check is deployed in the owner's instance and published in a later release; the public preview release still contains the original guest sharing, with its limitation documented. Guest sharing is disabled until a guest view built from allowlists passes independent review. Protected values are masked in what the API returns and, in the model layer, in the text models see; images and PDFs go to a model only with the owner's authorization for that request. AI inference runs on Amazon Bedrock through the owner's own AWS account, with no separate AI provider account or key. The public website and demo are separate stacks with their own restricted roles and hold no personal data. LifeDeck Admin has no public endpoint: it reaches the owner's computer over a private network and signs every request with keys that never leave the device.",
+    desc: "Each LifeDeck instance runs in its owner's own AWS account, with no LifeDeck service in between. The owner signs in; API Gateway checks the token before any code runs, and every route then identifies the owner positively and refuses every other account before any lookup. That owner-only check is deployed in the owner's instance and published in a later release; the public preview release still contains the original guest sharing, with its limitation documented. Guest sharing is disabled until a guest view built from allowlists passes independent review. Protected values are masked in what the API returns and, in the model layer, in the text models see; images and PDFs go to a model only with the owner's authorization for that request. AI inference runs on Amazon Bedrock through the owner's own AWS account, with no separate AI provider account or key. The public website and demo are separate stacks with their own restricted roles, are built on synthetic data and can't reach the owner's instance. LifeDeck Admin has no public endpoint: it reaches the owner's computer over a private network and signs every request with keys that never leave the device.",
     groups: [{ x: 20, y: 40, w: 600, h: 480, label: "One owner's account: one owner" }],
     boxes: [
       { id: "signin", x: 40, y: 80, w: 260, h: 80, label: "Sign-in", lines: ["token checked before any code"], status: "implemented" },
@@ -164,7 +164,7 @@ export const diagrams = [
       { id: "images", x: 40, y: 330, w: 260, h: 80, label: "Images", lines: ["short-lived signed links"], status: "implemented" },
       { id: "ai", x: 340, y: 320, w: 260, h: 90, label: "AI through Amazon Bedrock", lines: ["inference through the owner's", "AWS account; no separate key"], status: "implemented" },
       { id: "share", x: 40, y: 430, w: 560, h: 70, label: "LifeDeck Share: an isolated sharing module", lines: ["typed, minimal projections; revocable grants"], status: "planned" },
-      { id: "public", x: 650, y: 80, w: 290, h: 110, label: "Website and demo", lines: ["separate stacks, restricted roles,", "no personal data, no scripts", "on the website"], status: "context" },
+      { id: "public", x: 650, y: 80, w: 290, h: 110, label: "Website and demo", lines: ["separate stacks, restricted roles,", "synthetic data by design,", "no scripts on the website"], status: "context" },
       { id: "adminapp", x: 650, y: 230, w: 290, h: 130, label: "LifeDeck Admin", lines: ["no public endpoint;", "private network to the owner's", "computer; device-signed requests,", "Face ID for every change"], status: "implemented" },
     ],
     arrows: [{ from: [300, 120], to: [340, 120] }],

@@ -36,10 +36,10 @@ test("the pages, the first showcase and the 404 page are built", () => {
 // for every diagram its source and review date and a text description. Nothing planned is a protection.
 test("architecture: every page and diagram, both colour schemes, captions with source and review date, text descriptions", async () => {
   const { diagrams } = await import("./architecture/diagrams.mjs");
-  assert.equal(diagrams.length, 20, "nine architecture diagrams, ten data architecture diagrams and one pattern diagram");
+  assert.equal(diagrams.length, 21, "nine architecture diagrams, ten data architecture diagrams and two pattern diagrams");
   for (const p of ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "architecture/decisions"])
     assert.ok(fs.existsSync(path.join(DIST, p, "index.html")), p);
-  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "ai-best-practices/human-authorization"].map(p => page(`${p}/index.html`)).join("\n");
+  const pages = ["architecture", "architecture/instance", "architecture/data", "architecture/data/model", "architecture/data/storage", "architecture/intelligence", "architecture/delivery", "architecture/evidence-firewall", "ai-best-practices/human-authorization", "showcases/financial-reconciliation"].map(p => page(`${p}/index.html`)).join("\n");
   for (const d of diagrams) {
     for (const v of [`${d.id}.svg`, `${d.id}.dark.svg`]) {
       const svg = read(path.join(DIST, "architecture/diagrams", v));
@@ -63,16 +63,16 @@ test("architecture: every page and diagram, both colour schemes, captions with s
   }
   // Statuses are explained, and pages say what they don't claim.
   const overview = page("architecture/index.html");
-  for (const w of ["Implemented", "Deployed, source not yet public", "Experimental", "Disabled", "Planned"]) assert.ok(overview.includes(`<strong>${w}:</strong>`), w);
+  for (const w of ["Implemented", "Deployed, source not yet public", "Tested, not deployed", "Experimental", "Disabled", "Planned"]) assert.ok(overview.includes(`<strong>${w}:</strong>`), w);
   // The landing page: principles first, the founder and architect, the context diagram before the status legend, the vocabulary, downloads.
   for (const h of ["Owner sovereignty", "Intelligence separate from authority", "Evidence-based learning", "Model independence", "Data integrity and recovery"]) assert.ok(overview.includes(`>${h}</h3>`), h);
   assert.match(overview, /Peter Underwood — Founder and Architect of LifeDeck/);
   assert.ok(overview.indexOf("Personal intelligence should belong to the individual.") > 0 && overview.indexOf("Personal intelligence should belong to the individual.") < overview.indexOf("Founder and Architect"), "the quote comes before the founder's name");
   assert.ok(overview.indexOf("context.dark.svg") < overview.indexOf("How to read the status"), "the context diagram comes before the status legend");
-  for (const c of ["Owner Sovereignty", "Evidence Firewall", "Authority Boundary", "Governed Execution", "Model Independence", "Erasure Integrity", "Owner-Controlled Publication"]) assert.ok(overview.includes(`<strong>${c}</strong>`), c);
+  for (const c of ["Owner Sovereignty", "Evidence Firewall", "Authority Boundary", "Governed Execution", "Model Independence", "Erasure Integrity", "Contextual Reconciliation", "Owner-Controlled Publication"]) assert.ok(overview.includes(`<strong>${c}</strong>`), c);
   assert.match(overview, /isn't a commercial product or service, it holds no formal certification, and no provider whose services it uses has reviewed or endorsed it/);
   assert.ok(pages.includes("<strong>What this does not claim:</strong>"));
-  assert.match(page("architecture/decisions/index.html"), /DD-12/);
+  assert.match(page("architecture/decisions/index.html"), /DD-13/);
   assert.match(page("index.html"), /href="\/architecture\/"/, "in the navigation");
   // No private infrastructure, ingestion design or exploit-relevant detail.
   for (const f of files.filter(f => f.includes(`${path.sep}architecture${path.sep}`)))
@@ -283,6 +283,8 @@ test("FAQ: every question answered, with what is published told apart from desig
   const faq = page("faq/index.html");
   for (const q of ["What is LifeDeck?", "Who is developing LifeDeck?", "Is LifeDeck a commercial product or SaaS?", "What is personal intelligence?",
     "How does LifeDeck protect personal information?", "Can AI agents make changes without authorization?", "Is LifeDeck tied to a particular AI model?",
+    "Why isn't storing documents and using a large language model enough?", "Can LifeDeck distinguish a payment from personal spending?",
+    "What happens when a receipt and card charge describe the same purchase?", "What if only I know why a payment was made?", "Are the financial showcase and interactive demo the same thing?",
     "What is LifeDeck Admin?", "What is LifeDeck OpenClaw?", "What is LifeDeck Ingestion?", "Which components are open source?",
     "Where can I see the architecture, source code, articles and demonstrations?", "How can I report a security vulnerability?"])
     assert.ok(faq.includes(`>${q}</h3>`), q);
@@ -387,4 +389,21 @@ test("discoverability: llms.txt (supplementary) lists the same pages, from the s
   assert.deepEqual([...listed].sort(), [...locs].sort());
   assert.ok(llms.includes("## AI Best Practices") && llms.includes("/ai-best-practices/human-authorization/"));
   assert.doesNotMatch(llms, /amazonaws|cloudfront\.net|localhost|\b\d{1,3}(\.\d{1,3}){3}\b|@/);
+});
+
+test("financial reconciliation: the showcase and the article say what is invented, what is deployed and what isn't", () => {
+  const s = page("showcases/financial-reconciliation/index.html");
+  assert.match(s, /invented amounts and generic parties/);
+  for (const w of ["Implemented, in the public preview v0.1.0", "Deployed, source not yet public", "Tested, not deployed", "Coverage is incomplete"]) assert.ok(s.includes(w), w);
+  assert.match(page("showcases/index.html"), /href="\/showcases\/financial-reconciliation\/"/);
+  const a = page("articles/why-accurate-personal-data-is-not-enough/index.html");
+  assert.match(a, /figures invented/); assert.match(a, /<p class="meta">Peter Underwood · 28 December 2026<\/p>/);
+  assert.match(page("articles/index.html"), /href="\/articles\/why-accurate-personal-data-is-not-enough\/"/);
+  assert.match(page("index.html"), /Beyond personal information/);
+});
+
+test("claims stay qualified: scans, isolation and model controls aren't presented as proof or blanket coverage", () => {
+  for (const f of files.filter(f => /\.(html|svg)$/.test(f))) assert.doesNotMatch(read(f), /holds? no personal data|carries no personal data|holds synthetic data only, keeps/i, path.relative(DIST, f));
+  const s = page("security/index.html");
+  assert.match(s, /What these controls don't cover/); assert.match(s, /passing a scan isn't proof/); assert.match(s, /doesn't by itself prove/);
 });

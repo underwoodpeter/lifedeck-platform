@@ -16,6 +16,16 @@ It is built on four commitments:
 - **Data sovereignty.** Your data, compute and keys stay in your account, under your control, stored in the region you choose.
 - **Model independence.** AI models sit behind one model-neutral layer. Any listed model can take any task, models can be compared before they are trusted, and none is essential to keeping what LifeDeck has learned.
 
+## Beyond personal information
+
+Personal data records what happened. Personal knowledge adds context and meaning. Personal intelligence combines them to help an individual make better decisions.
+
+A credit card statement can accurately record a payment but cannot necessarily establish whose expense it was, why it was made or whether it consumed the owner's own funds. The answer may require a receipt, an earlier transaction, a relationship or something only the individual knows.
+
+LifeDeck is an exploration of how that understanding can be preserved, corrected and reused independently of any particular AI model. A document is not a conclusion, an inference is not a confirmed fact, and permission to act is not permission to learn a new rule.
+
+Read [Why Accurate Personal Data Is Not Enough](/articles/why-accurate-personal-data-is-not-enough/) and the [financial reconciliation showcase](/showcases/financial-reconciliation/).
+
 ## What it is, and what it is not
 
 LifeDeck is open-source software (MIT licence) that you deploy and operate yourself. It is **not** a commercial product, a subscription service or a hosted SaaS offering: there is no account to sign up for here, nothing to buy, and no one operating it on your behalf.
@@ -33,5 +43,5 @@ The current public release, **v0.1.0**, is a preview. Interfaces and storage for
 
 ## Try it, or run it
 
-{{demo}}- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) runs entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/). There is no sign-in, no backend and no AI call.{{coming-soon}}- **Interactive demo — coming soon.** It will run entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/), with no sign-in, no backend and no AI call.{{/demo}}
+{{demo}}- **Interactive demo:** [demo.lifedeckai.org](https://demo.lifedeckai.org/) runs entirely in your browser on a synthetic household, the one from the [OpenClaw showcase](/showcases/openclaw/). There is no sign-in, no backend and no AI call.{{coming-soon}}- **Interactive demo — coming soon.** It will run entirely in your browser on synthetic data, the household from the [OpenClaw showcase](/showcases/openclaw/), with no sign-in, no backend and no AI call.{{/demo}}
 - **Source code:** [github.com/underwoodpeter/lifedeck-platform](https://github.com/underwoodpeter/lifedeck-platform), with the self-hosting guide in its README.

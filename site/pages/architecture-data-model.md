@@ -86,6 +86,18 @@ A dashed line is a planned relationship that isn't recorded as a link today.
   - **Institutions:** as their own entity.
 - **Not shown:** loyalty accounts, which are recorded per member.
 
+**From documents to economic events.** One purchase can appear as a booking, a receipt, an alert and a statement line. The three [logical layers](/architecture/data/model/) divide the work, with no change of database implied:
+
+| Layer | What it holds | Status |
+|---|---|---|
+| **Records** | Bills as obligations, with the payments made against them | Implemented |
+| **Records** | Statements and their posted transactions; a payment linked to the bill it settles | Deployed, source not yet public |
+| **Governance** | An owner's assertion about one event ("someone else funded this"), with its scope, confirmation and any later correction | Planned as a general model |
+| **Derived views** | Personal expense, cash requirement, balance-sheet movement and noncash value (such as rewards), as separate measures | Tested, not deployed |
+| **Relationships** | Typed links from a transaction to a property, person, funding source or reimbursement | Planned |
+
+The [financial reconciliation showcase](/showcases/financial-reconciliation/) works through examples, and [DD-13](/architecture/decisions/#dd-13-reconcile-economic-events-not-documents) records the decision.
+
 ## Health (mostly planned)
 
 ![Health: appointments, coverage and benefit notices exist today; providers, conditions, medication use, observations and results, and allergies are planned as structured entities following HL7 FHIR concepts.](/architecture/diagrams/data-health.svg)

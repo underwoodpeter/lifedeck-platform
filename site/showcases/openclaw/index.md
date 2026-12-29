@@ -34,7 +34,7 @@ Independently of the agent's behaviour, NVIDIA OpenShell confines every tool the
 ## Limitations
 
 - The demonstration used two LifeDeck changes that are not yet in a public release: the allowlist guest view and structured allergies. They are in independent security review. Until they are released, the end-to-end demonstration can't be reproduced from public code alone.
-- All data in the demonstration and the demo is synthetic. Nobody in the household is real.
+- The household in the demonstration and the demo is synthetic: nobody in it is real.
 
 ## Historical records
 

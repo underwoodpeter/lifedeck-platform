@@ -9,7 +9,7 @@ path: /ai-best-practices/
 
 **A human-centered approach to artificial intelligence**
 
-*Audience: individuals, architects, developers and organizations. Status: living document, last reviewed 22 December 2026.*
+*Audience: individuals, architects, developers and organizations. Status: living document, last reviewed 28 December 2026.*
 
 > Artificial intelligence may be provided by others. Personal intelligence should belong to the individual.
 
@@ -47,6 +47,8 @@ Intelligence becomes more valuable when it accumulates over time.
 
 Important information should not exist exclusively within AI conversations, proprietary memory systems or individual applications.
 
+Persist not only the records, but the relationships and explanations that make them meaningful. The owner should be able to carry those facts to another model or application.
+
 Persistent, portable and structured information provides continuity across technologies, providers and generations of AI.
 
 ## 5. Apply the principle of least privilege
@@ -70,6 +72,10 @@ Systems should distinguish between:
 - unknown or unverified information.
 
 Where practical, preserve the evidence and provenance supporting important conclusions.
+
+Distinguish evidence of a payment, for example, from evidence of who ultimately funded it. A confirmed fact is scoped to what was confirmed; an inference that it applies to similar events requires separate justification. Label incomplete evidence, and avoid turning an absence of evidence into a confirmed absence.
+
+An example: [when accurate financial records produce inaccurate personal answers](/showcases/financial-reconciliation/).
 
 ## 7. Introduce autonomy progressively
 

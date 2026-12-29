@@ -1,6 +1,6 @@
 # Articles
 
-One Markdown file per article, named `YYYY-MM-DD-slug.md`, published at `/articles/<file name>/`:
+One Markdown file per article, named `slug.md` (its date is in the front matter; the newest is listed first), published at `/articles/<file name>/`:
 
 ```
 ---

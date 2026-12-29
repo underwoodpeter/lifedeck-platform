@@ -40,7 +40,8 @@ LifeDeck's intelligence is built to stay subordinate to its owner. Proposals wai
 - **The owner chooses:** which model runs each task is the owner's setting.
 - **Shadow comparison:** a shadow model can answer the same requests for comparison, without its answers being used.
 - **Evaluation:** datasets with frozen versions and held-out cases measure models before a change.
-- **Masking, in the model layer:** before any text is sent to a model, the model layer masks the protected values in it: full hardware identifiers to their last four characters, and authentication secrets entirely. Images and PDFs can't be masked yet, so they go to a model only with the owner's explicit authorization for that request.
+- **Masking, in the model layer:** before any text is sent to a model, the model layer masks the protected values in it: full hardware identifiers to their last four characters, and authentication secrets entirely. Images and PDFs can't be masked yet, so they go to a model only with the owner's explicit authorization for that request. This covers the platform's own model layer, not a separate mail companion.
+- **Calculations stay deterministic:** a model can suggest that two records belong together. Totals, matching rules and completeness checks are ordinary code, and an owner's confirmation of one case doesn't become a general rule by itself ([DD-13](/architecture/decisions/#dd-13-reconcile-economic-events-not-documents)).
 - **Answers are data:** a model's answer is parsed as data, never followed as an instruction. Masked values in an answer are put back only from that request's own originals.
 
 **Why it looks like this:** [model independence](/architecture/decisions/#dd-07-model-independence).

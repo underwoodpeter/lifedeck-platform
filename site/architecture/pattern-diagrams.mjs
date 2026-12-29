@@ -33,4 +33,30 @@ const humanAuthorization = {
     { x: 480, y: 652, text: "Material changes to an approved operation require renewed authorization.", anchor: "middle" }],
 };
 
-export const patternDiagrams = [humanAuthorization];
+// Contextual Reconciliation (website 0.1.17): conceptual, so every part is "context" and has no status.
+const reconciliation = {
+  id: "pattern-reconciliation", width: W, height: 580,
+  title: "Contextual reconciliation",
+  desc: "A conceptual illustration of contextual reconciliation. Four kinds of evidence, a statement, a receipt, a booking and the owner's explanation, are each kept as they arrived, together with the relationships between them. They resolve to one reconciled economic event. Spending, cash flow and the balance sheet are separate views, each derived from that event and never from the documents directly. The owner reviews the views, and a correction changes the relationships, not the original evidence.",
+  groups: [],
+  boxes: [
+    { id: "stmt", x: 20, y: 40, w: 215, h: 70, label: "Statement", lines: ["what was paid"], status: "context" },
+    { id: "rcpt", x: 255, y: 40, w: 215, h: 70, label: "Receipt", lines: ["what was bought"], status: "context" },
+    { id: "book", x: 490, y: 40, w: 215, h: 70, label: "Booking", lines: ["what was agreed"], status: "context" },
+    { id: "own", x: 725, y: 40, w: 215, h: 70, label: "Owner's explanation", lines: ["why, and for whom"], status: "context" },
+    { id: "evid", x: 20, y: 150, w: 920, h: 70, label: "Evidence and relationships", lines: ["every source kept; links proposed, confirmed or unresolved"], status: "context" },
+    { id: "event", x: 255, y: 260, w: 450, h: 70, label: "One reconciled economic event", lines: ["counted once"], status: "context" },
+    { id: "spend", x: 20, y: 370, w: 290, h: 70, label: "Spending", lines: ["the owner's own cost"], status: "context" },
+    { id: "cash", x: 335, y: 370, w: 290, h: 70, label: "Cash flow", lines: ["money needed, and when"], status: "context" },
+    { id: "bal", x: 650, y: 370, w: 290, h: 70, label: "Balance sheet", lines: ["assets and liabilities"], status: "context" },
+    { id: "review", x: 20, y: 480, w: 920, h: 60, label: "Owner review", lines: ["corrections change relationships, never the original evidence"], status: "context" },
+  ],
+  arrows: [
+    { from: [127, 110], to: [127, 150] }, { from: [362, 110], to: [362, 150] }, { from: [597, 110], to: [597, 150] }, { from: [832, 110], to: [832, 150] },
+    { from: [480, 220], to: [480, 260] },
+    { from: [330, 330], to: [165, 370] }, { from: [480, 330], to: [480, 370] }, { from: [630, 330], to: [795, 370] },
+    { from: [165, 440], to: [165, 480] }, { from: [480, 440], to: [480, 480] }, { from: [795, 440], to: [795, 480] },
+  ],
+};
+
+export const patternDiagrams = [humanAuthorization, reconciliation];

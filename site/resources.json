@@ -50,6 +50,7 @@
   { "id": "admin", "category": "companions", "title": "LifeDeck Admin 1.0.0", "url": "/projects/lifedeck-admin/", "status": "published", "description": "Signs in to MFA-protected AWS CLI sessions on your own Mac from an iPhone or iPad, with Face ID and Apple Passwords AutoFill." },
 
   { "id": "demo", "category": "demonstrations", "title": "Interactive demo", "url": "https://demo.lifedeckai.org/", "status": "published", "description": "LifeDeck's interface on a synthetic household, running entirely in your browser: no sign-in, backend or AI call." },
+  { "id": "financial-reconciliation", "category": "demonstrations", "title": "Financial reconciliation", "url": "/showcases/financial-reconciliation/", "status": "published", "description": "A written case study with invented figures: accurate records that give a wrong answer until their relationships are known. Mostly private development; not a feature of the public preview." },
   { "id": "openclaw", "category": "demonstrations", "title": "OpenClaw travel readiness", "url": "/showcases/openclaw/", "status": "frozen", "description": "A competition submission: an agent that checks a family's trip readiness as a read-only guest, confined by NVIDIA OpenShell." },
   { "id": "openclaw-source", "category": "demonstrations", "title": "OpenClaw submission source (tag challenge-demo)", "url": "https://github.com/underwoodpeter/lifedeck-openclaw/tree/challenge-demo", "status": "frozen", "description": "The submission's source, frozen for judging." },
 
