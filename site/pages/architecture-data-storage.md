@@ -55,6 +55,8 @@ The model keeps three questions apart:
 
 Authorization to act never establishes that something is true. See [the Evidence Firewall](/architecture/evidence-firewall/).
 
+**Claims and derived reports.** A confirmation applies to the transaction it was made about, such as "someone else funded this purchase", and not to the merchant or to later purchases. Reports are projections: they are calculated from records and confirmed claims, can be rebuilt, and are never a second source of truth. This describes the design. The experimental graph holds synthetic data only, so no real financial claims are stored in it. See [DD-13](/architecture/decisions/#dd-13-reconcile-economic-events-not-documents).
+
 ## Reference implementation on Amazon DynamoDB
 
 ![Reference implementation on Amazon DynamoDB: an owner-partitioned record table of versioned items with conditional writes and deletion markers; an Inbox table indexed by status; a retained journal table; an experimental graph table with indexes over every version and a separate key table never in long-term exports; object storage for files; a time-series table for home telemetry; point-in-time recovery and weekly hash-checked exports.](/architecture/diagrams/data-dynamodb.svg)
