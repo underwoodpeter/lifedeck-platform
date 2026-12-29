@@ -52,5 +52,8 @@ main a.diagram img { width: 100%; background: transparent; }
 /* On a phone a diagram keeps a readable size and scrolls sideways inside its own box; the page
    itself never scrolls sideways. Tap it (or "Full size") to open the standalone SVG and zoom. */
 @media (max-width: 700px) { main a.diagram img { width: 720px; max-width: none; } main a.diagram::after { content: "Swipe to see the whole diagram · tap for full size"; display: block; font-size: 13px; color: var(--muted); margin-top: 4px; } }
+/* Conceptual illustrations: they carry their own frame, and a phone gets its own layout, so they never scroll. */
+main .concept img { display: block; width: 100%; margin: 24px auto; border: 0; border-radius: 0; background: transparent; }
+@media (max-width: 640px) { main .concept img { max-width: 440px; } }
 .status-legend li { margin: 2px 0; }
 
