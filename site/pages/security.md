@@ -5,7 +5,7 @@ path: /security/
 ---
 # Security and privacy model
 
-This page describes the public release, **v0.1.0**. It says what LifeDeck does today, including its known limitations. Where a later release changes something, that is said too.
+This page describes the public release, **v0.1.0**. It says what LifeDeck does today, including its known limitations. Where a later release changes something, or something is built but not deployed, that is said too. Last reviewed 30 December 2026.
 
 ## Your account, your data
 
@@ -25,10 +25,29 @@ This page describes the public release, **v0.1.0**. It says what LifeDeck does t
 
 - **Model independence.** Every AI call goes through one model-neutral layer (Bedrock's Converse API). The owner chooses which model handles which task, in settings, and can compare a candidate model in shadow before trusting it.
 - **Minimum necessary disclosure.** Before any text is sent to a model, the model layer masks the protected values in it: full hardware identifiers to their last four characters, and secrets such as passwords and access codes entirely. Originals are put back only into the answer shown to the owner, from that request's own values. Images and PDFs can't be masked yet, so they go to a model only with the owner's explicit authorization for that request. The same masking applies to what the API returns: identifiers are shown as their last four characters and secrets not at all, unless the owner asks to reveal them.
-- **What these controls don't cover.** They belong to the platform's own model layer. The optional mail companion is a separate, unpublished project with its own path to models on Amazon Bedrock. Since 28 December 2026, the version the owner runs recognizes card, bank and brokerage statements on the owner's computer, before any model, and keeps their contents from models (deployed, source not yet public). It recognizes supported layouts only: an unusual layout can be missed, and a missed statement can still reach a model. A scanned or locked PDF is held back only when its name or its email identifies it as a statement, and images, such as screenshots, aren't checked. It can also hold back a document that isn't a statement. A short description (institution, type, last four digits and period) goes to the Inbox like any other item, and can reach a model there.
+- **What these controls don't cover.** They belong to the platform's own model layer. The optional mail companion is a separate, unpublished project with its own path to models on Amazon Bedrock. It doesn't mask what it sends: ordinary booking and bill emails go to the chosen model as they are. Financial statements are kept back by a check of its own, described under [Incoming information](#incoming-information).
 - **Your own AWS account is still the cloud.** Running in your account keeps your data under your control; it doesn't mean that no cloud service processes it. A question you ask about your records sends the model a text version of the records in the view you ask from, which can include financial ones.
 - **AI proposes; you decide.** Items extracted from email wait in an Inbox for the owner's approval, unless the owner has switched on automatic handling for that kind of routine item. That handling stops at a master switch, is journaled and can be undone, and never applies to safety alerts, security notices, requests to act or financial alerts. Learning comes only from the owner's explicit decisions, never from the system's own automated actions. Governed automation exists only in shadow mode in this release: it records what it would have done, and does nothing.
 - **Every decision is journaled.** Inbox decisions are recorded with who made them, on what authority and with what command, so they can be explained and reviewed.
+
+## Incoming information
+
+Everything that arrives from outside is treated as evidence, not authority. The [input processing architecture](/architecture/input-processing/) explains the whole path; this section says what protects it. Unless marked otherwise, these protections belong to the mail companion the owner runs: **deployed, source not yet public**.
+
+- **A privacy check before any model.** Each email and its attachments are first read by ordinary code on the owner's own computer. A recognized card, bank or brokerage statement is taken out before any model is involved, and so are the words of the email it came in. The Inbox gets the statement and a short description (institution, type, last four digits and period), and that description can reach a model there.
+- **Attachments are decoded, then classified.** A PDF is recognized however the email encoded it, and by its content, not only its name.
+- **What can't be read is held back.** A PDF that is encrypted, damaged, scanned or too long to check completely goes to no model, and neither do the words of its email. The Inbox says that it wasn't read. Unsupported file types, such as office documents and archives, are never sent to a model; the words of their email are held back too when it looks financial.
+- **Read-only access to the source.** The companion opens the mailbox read-only and refuses every command that would move, mark or delete a message. The companion enforces this; the mailbox credential itself isn't read-only.
+- **Protection against duplicates.** The reading position is saved after every email. A failed submission is repeated only when it certainly didn't arrive; an uncertain one is set aside for the owner instead of being sent twice. Importing the same statement again adds nothing.
+- **External content is untrusted data.** An email can contain text written to steer a model (prompt injection). LifeDeck doesn't rely on detecting it. A model that reads mail has no tools and no authority: its answer is parsed as data and becomes a proposal. A crafted email can still produce a wrong or misleading proposal, so check the source before accepting one.
+
+**The limits of the statement check.** It recognizes supported layouts only: an unusual layout can be missed, and a missed statement can still reach a model. The contents of images, such as screenshots, aren't checked; an image is held back only when it is damaged, or when its name or its email points to a statement. The check can also hold back a document that isn't a statement.
+
+**Tested, not deployed.** A [mail driver](/architecture/input-processing/#stable-infrastructure-replaceable-intelligence) is built and reviewed, and waits for installation and acceptance testing. Until then, none of the following is a protection:
+- **Workers without credentials.** Today one program holds the mailbox access, interprets the mail and submits proposals. The driver would keep credentials and the right to submit to itself, and give the interpreting part neither these nor a network connection.
+- **A check on every request to a model,** made outside the part that interprets mail.
+- **One key for every item,** so that a repeated submission is recognized. The Inbox side of this is already deployed.
+- **No return to a vulnerable release.** Releases with a known vulnerability would be refused for activation and for rollback. Today the owner chooses the release to go back to, by a written procedure.
 
 ## Integrity, recovery and erasure
 

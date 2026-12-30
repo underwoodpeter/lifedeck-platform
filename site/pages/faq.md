@@ -34,7 +34,7 @@ A system that understands a person's own life, from their own records and their 
 ### How does LifeDeck protect personal information?
 
 - **Your account, not a service.** Each instance runs in its owner's own AWS account: data, compute and keys stay there, and AI inference runs on Amazon Bedrock through that account. There is no LifeDeck service, central database or vendor with access.
-- **Minimum necessary disclosure.** Identifiers are masked and secrets removed before text goes to an AI model, and the API shows identifiers only as their last four characters unless you ask. Images and PDFs can't be masked yet, so the platform sends them to a model only with your authorization for that request. The separate, unpublished mail companion has its own path to models, which these controls don't cover.
+- **Minimum necessary disclosure.** Identifiers are masked and secrets removed before text goes to an AI model, and the API shows identifiers only as their last four characters unless you ask. Images and PDFs can't be masked yet, so the platform sends them to a model only with your authorization for that request. The separate, unpublished mail companion has its own path to models, with [its own checks](/security/#incoming-information).
 - **Integrity and recovery.** Every record change goes through one versioned writer, so a stale save can't overwrite a newer one or bring back a deleted record, and backups are checked and monitored. Whether an import was complete is a separate question, with its own checks.
 - **Erasure integrity (experimental).** Erasing knowledge-graph content destroys its key, and the design requires that no backup can bring it back. The knowledge graph holds synthetic data only in v0.1.0, so this isn't yet a protection for your records.
 - **Public code is checked for personal data.** Every public release is scanned for personal values and secrets, built and tested on synthetic data alone, and refused on any finding. A scan lowers the risk; it can't prove that nothing was missed.
@@ -61,7 +61,7 @@ Documents may omit context and describe overlapping parts of one event. A model 
 
 ### Can LifeDeck distinguish a payment from personal spending?
 
-In its design, yes: a payment can be a purchase, a transfer, the settlement of an obligation, or spending that someone else funded. The public preview keeps bills apart from their payments. Reports that apply the full distinction are tested in private development and not deployed; the [financial reconciliation showcase](/showcases/financial-reconciliation/) gives the dated status. LifeDeck is not a complete accounting or tax service.
+In its design, yes: a payment can be a purchase, a transfer, the settlement of an obligation, or spending that someone else funded. The public preview keeps bills apart from their payments. Reports that apply the distinction are deployed in the owner's instance, source not yet public, with incomplete coverage; the [financial reconciliation showcase](/showcases/financial-reconciliation/) gives the dated status. LifeDeck is not a complete accounting or tax service.
 
 ### What happens when a receipt and card charge describe the same purchase?
 
@@ -97,7 +97,11 @@ The way information reaches LifeDeck.
 
 **Used privately, not published:** an optional email companion, a separate project, which extracts bookings and bills from mail and sends them to that interface.
 
-**Architectural objectives (experimental, not released):** making intake an independent part of LifeDeck, so that every incoming item is bound to its owner, a retry is told apart from a genuine correction, informational mail is kept out of the way, and anything that may involve money, a change, a cancellation or a deadline is always brought to you. Decisions would stay with you. These are objectives of a design under development: none of it is implemented in a release, and its design is not published.
+Before any model, that companion keeps recognized financial statements, and PDFs it can't fully read, away from AI.
+
+**How it works:** [Input Processing and Information Governance](/architecture/input-processing/) explains the architecture and the status of each part.
+
+**Architectural objectives (experimental, not released):** making intake an independent part of LifeDeck, so that every incoming item is bound to its owner, a retry is told apart from a genuine correction, informational mail is kept out of the way, and anything that may involve money, a change, a cancellation or a deadline is always brought to you. Decisions would stay with you. These are objectives of a design under development: none of it is implemented in a public release, and its detailed design is not published. Parts of it run in the owner's own deployment.
 
 ## Open source and resources
 

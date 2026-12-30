@@ -1,7 +1,7 @@
 ---
 title: AI Best Practices
 htmlTitle: AI Best Practices — LifeDeck
-description: A human-centered approach to artificial intelligence. Twelve technology-independent principles for individuals and organizations who want the benefits of AI while keeping ownership of their information, control of their decisions and independence from providers.
+description: A human-centered approach to artificial intelligence. Thirteen technology-independent principles for individuals and organizations who want the benefits of AI while keeping ownership of their information, control of their decisions and independence from providers.
 path: /ai-best-practices/
 ---
 
@@ -9,7 +9,7 @@ path: /ai-best-practices/
 
 **A human-centered approach to artificial intelligence**
 
-*Audience: individuals, architects, developers and organizations. Status: living document, last reviewed 28 December 2026.*
+*Audience: individuals, architects, developers and organizations. Status: living document, last reviewed 30 December 2026.*
 
 > Artificial intelligence may be provided by others. Personal intelligence should belong to the individual.
 
@@ -128,6 +128,21 @@ The purpose of artificial intelligence is to enhance human capability, not dimin
 Individuals and organizations should retain the ability to question, override, restrict or discontinue AI participation.
 
 Human control should be an enforceable property of the system, not merely a statement of intent.
+
+## 13. Govern information before applying intelligence
+
+An AI model should not automatically be the first component to receive personal information. Once a document has been sent, a later decision that it shouldn't have been changes nothing. So decide first what the information is, whether a model may read it, and what it needs to see.
+
+- **Classify before disclosing.** Establish the source, the type and the sensitivity of incoming information with simple, predictable tools.
+- **Prefer deterministic processing.** Where fixed rules can do the work, they are repeatable and testable, and they disclose nothing.
+- **Minimize what is shared.** Give a model the part its task needs, not the document because it is at hand.
+- **Fail closed.** Treat what can't be read or classified as sensitive. Hold it and say so; don't pass it on and hope.
+- **Keep the controls outside the model.** Privacy rules that live in a prompt change with the prompt, and with the model. Enforced separately, they stay the same when the model is replaced.
+- **Treat content as evidence, not instruction.** Text inside a document may inform a decision. It has no authority to make one, whatever it says.
+
+The principle complements the second: intelligence is separated from authority to act, and also from the authority to decide what it may see.
+
+In practice: [Input Processing and Information Governance](/architecture/input-processing/). The argument in full: [Why AI Should Not Be the First Reader of Your Personal Data](/articles/why-ai-should-not-be-the-first-reader-of-your-personal-data/).
 
 ## Beyond the individual
 
