@@ -93,7 +93,7 @@ A dashed line is a planned relationship that isn't recorded as a link today.
 | **Records** | Bills as obligations, with the payments made against them | Implemented |
 | **Records** | Statements and their posted transactions; a payment linked to the bill it settles | Deployed, source not yet public |
 | **Governance** | An owner's assertion about one event ("someone else funded this"), with its scope, confirmation and any later correction | Planned as a general model |
-| **Derived views** | Personal expense, cash requirement, balance-sheet movement and noncash value (such as rewards), as separate measures | Tested, not deployed |
+| **Derived views** | Personal expense, cash requirement, balance-sheet movement and noncash value (such as rewards), as separate measures | Deployed, source not yet public; coverage incomplete |
 | **Relationships** | Typed links from a transaction to a property, person, funding source or reimbursement | Planned |
 
 The [financial reconciliation showcase](/showcases/financial-reconciliation/) works through examples, and [DD-13](/architecture/decisions/#dd-13-reconcile-economic-events-not-documents) records the decision.

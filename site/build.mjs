@@ -15,6 +15,7 @@ import { execSync } from "node:child_process";
 import { render } from "./md.mjs";
 import { diagrams, renderSVG } from "./architecture/diagrams.mjs";
 import { concepts, renderConcept, VARIANTS } from "./concepts/concepts.mjs";
+import { flows, renderFlow } from "./architecture/flow-diagrams.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "..");
@@ -204,16 +205,21 @@ const pictures = html => html.replace(/<img src="\/architecture\/diagrams\/([a-z
 });
 // Conceptual illustrations (site/concepts/concepts.mjs): wide and phone layouts, light and dark. A page
 // or article shows one as ![title](/concepts/<id>.svg); its alt text is the illustration's description.
-fs.mkdirSync(path.join(OUT, "concepts"), { recursive: true });
-const CONCEPTS = new Map(concepts.map(d => [d.id, { d, size: Object.fromEntries(VARIANTS.map(([suffix, theme, phone]) => {
-  const { svg, width, height } = renderConcept(d, theme, phone);
-  fs.writeFileSync(path.join(OUT, "concepts", `${d.id}${suffix}.svg`), svg);
-  return [suffix, `width="${width}" height="${height}"`];
-})) }]));
-const illustrations = html => html.replace(/<img src="\/concepts\/([a-z-]+)\.svg" alt="[^"]*" loading="lazy">/g, (m, id) => {
-  const c = CONCEPTS.get(id); if (!c) throw new Error(`no conceptual illustration "${id}"`);
-  const source = (media, suffix) => `<source media="${media}" srcset="/concepts/${id}${suffix}.svg" ${c.size[suffix]}>`;
-  return `<picture class="concept">${source("(max-width: 640px) and (prefers-color-scheme: dark)", ".phone.dark")}${source("(max-width: 640px)", ".phone")}${source("(prefers-color-scheme: dark)", ".dark")}<img src="/concepts/${id}.svg" ${c.size[""]} alt="${esc(`${c.d.title}${c.d.title.endsWith(".") ? "" : "."} ${c.d.desc}`)}"></picture>`;
+// The input-processing diagrams (site/architecture/flow-diagrams.mjs) work the same way, at
+// /architecture/flows/<id>.svg.
+const ILLUSTRATIONS = new Map();
+for (const [dir, list, draw] of [["concepts", concepts, renderConcept], ["architecture/flows", flows, renderFlow]]) {
+  fs.mkdirSync(path.join(OUT, dir), { recursive: true });
+  for (const d of list) ILLUSTRATIONS.set(`/${dir}/${d.id}`, { d, size: Object.fromEntries(VARIANTS.map(([suffix, theme, phone]) => {
+    const { svg, width, height } = draw(d, theme, phone);
+    fs.writeFileSync(path.join(OUT, dir, `${d.id}${suffix}.svg`), svg);
+    return [suffix, `width="${width}" height="${height}"`];
+  })) });
+}
+const illustrations = html => html.replace(/<img src="(\/(?:concepts|architecture\/flows)\/[a-z-]+)\.svg" alt="[^"]*" loading="lazy">/g, (m, id) => {
+  const c = ILLUSTRATIONS.get(id); if (!c) throw new Error(`no illustration "${id}"`);
+  const source = (media, suffix) => `<source media="${media}" srcset="${id}${suffix}.svg" ${c.size[suffix]}>`;
+  return `<picture class="concept">${source("(max-width: 640px) and (prefers-color-scheme: dark)", ".phone.dark")}${source("(max-width: 640px)", ".phone")}${source("(prefers-color-scheme: dark)", ".dark")}<img src="${id}.svg" ${c.size[""]} alt="${esc(`${c.d.title}${c.d.title.endsWith(".") ? "" : "."} ${c.d.desc}`)}"></picture>`;
 });
 for (const f of fs.readdirSync(path.join(HERE, "pages")).filter(f => f.endsWith(".md"))) {
   const { meta, body: md } = parse(path.join(HERE, "pages", f));

@@ -1,10 +1,10 @@
-// The two conceptual illustrations (homepage; the second also in an article): why LifeDeck exists,
+// The conceptual illustrations (two on the homepage, the second also in an article; the third in an article): why LifeDeck exists,
 // for a reader with no technical knowledge. They show the enduring idea, not the implementation: no
 // provider, product, storage or release is named, and they carry no status (site/architecture has
 // the technical diagrams). Each is drawn in two layouts (wide, and phone at a readable size without
 // scrolling) and two colour schemes. The SVGs are inert: no script, style or external reference.
-const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', Arial, sans-serif";
-const THEMES = {
+export const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', Arial, sans-serif";
+export const THEMES = {
   light: { bg: "#ffffff", line: "#dfe5ea", card: "#ffffff", soft: "#f2f5f7", ink: "#1b2430", muted: "#52606d", arrow: "#71808d", icon: "#2f5058",
     deep: "#223c43", mid: "#2f5058", tile: "#2f5058", onDeep: "#ffffff", onDeepMuted: "#d3e0e3" },
   dark: { bg: "#121922", line: "#2b3745", card: "#18212c", soft: "#1c2632", ink: "#e6ebf1", muted: "#a3b0bd", arrow: "#8796a5", icon: "#9cc5cc",
@@ -28,7 +28,7 @@ const ICONS = {
   speech: '<path d="M12 3.5c5 0 9 3.5 9 8s-4 8-9 8c-1.2 0-2.3-.2-3.4-.6L4 20.5l1.2-3.9C3.8 15.2 3 13.4 3 11.5c0-4.5 4-8 9-8z"/>',
 };
 
-function canvas(t) {
+export function canvas(t) {
   const out = [];
   return { out,
     icon: (name, cx, cy, size, color) => { const k = size / 24;
@@ -117,11 +117,38 @@ function becomes(t, phone) {
   return { W, H: y + pad, body: c.out };
 }
 
+// 3. The order of reading: a model first, or the owner's own checks first (article).
+function order(t, phone) {
+  const c = canvas(t), W = phone ? 360 : 720, mid = W / 2, pad = phone ? 14 : 28, gap = 20, cw = phone ? W - 2 * pad : (W - 2 * pad - gap) / 2;
+  if (phone) { c.text("Who reads your", mid, 40, 20, t.ink, 700); c.text("documents first?", mid, 65, 20, t.ink, 700); }
+  else c.text("Who reads your documents first?", mid, 52, 24, t.ink, 700);
+  const size = phone ? 15 : 17, sub = phone ? 14 : 16, bh = 70, step = bh + 34;
+  const column = (X, y, title, steps, deep) => {
+    const cx = X + cw / 2; c.text(title, cx, y + 18, phone ? 18 : 20, t.ink, 700);
+    steps.forEach(([icon, label, line], i) => {
+      const Y = y + 36 + i * step, on = deep && i === 1, last = deep && i === steps.length - 1;
+      c.box(X, Y, cw, bh, 14, on || last ? t.deep : t.card, on || last ? null : t.line, !deep && i === steps.length - 1);
+      c.icon(icon, X + 34, Y + bh / 2, 30, on || last ? t.onDeep : t.icon);
+      c.text(label, X + 64, Y + 30, size, on || last ? t.onDeep : t.ink, 600, "start"); c.text(line, X + 64, Y + 52, sub, on || last ? t.onDeepMuted : t.muted, 400, "start");
+      if (i < steps.length - 1) c.arrow(cx, Y + bh + 6, Y + step - 6);
+    });
+    return y + 36 + steps.length * step - 34;
+  };
+  const top = phone ? 88 : 78;
+  const first = [["document", "Your document", "Everything in it"], ["model", "An AI model reads it all", "Needed or not"], ["shield", "Then privacy is checked", "Too late: it was already sent"]];
+  const govern = [["document", "Your document", "The original is kept"], ["shield", "Your own checks read it", "Sensitive or unreadable: held"], ["model", "AI sees what it needs", "If it is needed at all"], ["person", "You decide", "A proposal is not a fact"]];
+  if (phone) { const y = column(pad, top, "Intelligence first", first, false); return { W, H: column(pad, y + 34, "Governance first", govern, true) + pad, body: c.out }; }
+  column(pad, top, "Intelligence first", first, false);
+  return { W, H: column(pad + cw + gap, top, "Governance first", govern, true) + pad, body: c.out };
+}
+
 export const concepts = [
   { id: "intelligence-endures", draw: endures, title: "AI models change. Your personal intelligence endures.",
     desc: "Three AI models, model A, model B and a future AI model, are each marked replaceable. Each exchanges information with one lasting centre, your personal intelligence, which holds your lifetime records, relationships, personal knowledge and validated decisions, and is individually owned and controlled. Beneath it, also connected both ways, are you: the owner and ultimate authority." },
   { id: "information-to-intelligence", draw: becomes, title: "How personal information becomes personal intelligence",
     desc: "Emails, documents, transactions and personal input become personal information: what happened. AI-assisted understanding discovers relationships and proposes interpretations, while human confirmation supplies context, validates and corrects. Together they form persistent personal knowledge: what it meant. That becomes personal intelligence: understanding, planning and better decisions." },
+  { id: "who-reads-first", draw: order, title: "Who reads your documents first?",
+    desc: "Two orders compared. Intelligence first: your document, with everything in it, goes to an AI model that reads it all, needed or not; privacy is checked afterwards, too late, because it was already sent. Governance first: your document is kept as the original; your own checks read it before anything else and hold back what is sensitive or unreadable; an AI model sees only what it needs, if it is needed at all; and you decide, because a proposal is not a fact." },
 ];
 export const VARIANTS = [["", "light", false], [".dark", "dark", false], [".phone", "light", true], [".phone.dark", "dark", true]];
 

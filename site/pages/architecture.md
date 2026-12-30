@@ -18,7 +18,7 @@ Each instance belongs to its owner and runs in the owner's own cloud account.
 
 ### Intelligence separate from authority
 
-External information becomes a proposal, never an unauthorized change.
+External information is evidence, not authority. It becomes a proposal, never an unauthorized change: [input processing](/architecture/input-processing/).
 
 ### Evidence-based learning
 
@@ -63,6 +63,7 @@ These concepts are the architecture's requirements. They aren't all guarantees y
 | Concept | Purpose | Where |
 |---|---|---|
 | **Owner Sovereignty** | Ownership of data, infrastructure and authority | [The instance](/architecture/instance/), [DD-01](/architecture/decisions/#dd-01-one-owner-one-account) |
+| **Information Governance** | Decides what external information is, who may read it and what it may change, before intelligence is applied | [Input processing](/architecture/input-processing/), [DD-04](/architecture/decisions/#dd-04-proposals-not-actions) |
 | **Evidence Firewall** | Controls what qualifies as learning evidence | [The Evidence Firewall](/architecture/evidence-firewall/), [DD-05](/architecture/decisions/#dd-05-the-evidence-firewall) |
 | **Authority Boundary** | Separates intelligence from permission to act | [Intelligence](/architecture/intelligence/), [DD-04](/architecture/decisions/#dd-04-proposals-not-actions) |
 | **Governed Execution** | Controls consequential actions | [Intelligence](/architecture/intelligence/), [DD-06](/architecture/decisions/#dd-06-automation-earns-trust-in-shadow) |
@@ -87,7 +88,7 @@ These concepts are the architecture's requirements. They aren't all guarantees y
 - **Explicit scope** before a confirmed fact becomes a general rule.
 - **Minimal disclosure to models:** deterministic checks and owner review work without any model.
 
-**Status:** an architecture requirement, only partly implemented. The [financial reconciliation showcase](/showcases/financial-reconciliation/) says which parts are in the public preview, deployed privately, or tested and not deployed. It doesn't mean that the experimental knowledge graph holds personal records.
+**Status:** an architecture requirement, only partly implemented. The [financial reconciliation showcase](/showcases/financial-reconciliation/) says which parts are in the public preview and which are deployed privately. It doesn't mean that the experimental knowledge graph holds personal records.
 
 **Planned:** a LifeDeck Architecture Reference, versioned independently of the software releases, built on this vocabulary.
 
@@ -97,7 +98,7 @@ Every diagram marks each part with an outline style **and** a word, never by col
 
 - **Implemented:** in the public preview release ({{link:platform-v010|lifedeck-platform v0.1.0}}) and in the owner's deployment.
 - **Deployed, source not yet public:** running in the owner's deployment (releases v0.1.1 and v0.1.2, December 2026). The source will be published in a later public release.
-- **Tested, not deployed:** built and tested in private development, not yet running in the owner's deployment or in a public release. Used in text; no diagram shows such a part yet.
+- **Tested, not deployed:** built and tested in private development, not yet running in the owner's deployment or in a public release. The [mail driver](/architecture/input-processing/#stable-infrastructure-replaceable-intelligence) is one, and its diagram says so.
 - **Experimental:** implemented but deliberately limited: running in shadow mode (it records what it would do and does nothing), or holding synthetic data only.
 - **Disabled:** present in the code and switched off.
 - **Planned:** designed or intended, not implemented. Nothing planned is presented as a protection.
@@ -108,6 +109,7 @@ Each diagram names the source it was drawn from and the date it was last checked
 ## The architecture, part by part
 
 - **[The instance](/architecture/instance/):** the runtime of one owner's deployment, and its access and privacy boundaries.
+- **[Input processing and information governance](/architecture/input-processing/):** how external information is checked, read, proposed and decided on before it becomes knowledge, and the design of a mail driver with replaceable workers.
 - **[Data](/architecture/data/):** record integrity with a single writer, and backups, recovery and erasure.
   - **[The data model](/architecture/data/model/):** three logical layers and the entity-relationship models by domain.
   - **[Storage and governance](/architecture/data/storage/):** the temporal knowledge graph, governance and evidence, and the DynamoDB reference implementation.
@@ -122,6 +124,8 @@ Each diagram names the source it was drawn from and the date it was last checked
 Every diagram is a standalone SVG, in a light and a dark version, with its own title and description inside:
 
 - LifeDeck in context: [light](/architecture/diagrams/context.svg) · [dark](/architecture/diagrams/context.dark.svg)
+- From external information to trusted personal knowledge (conceptual): [light](/architecture/flows/external-to-trusted.svg) · [dark](/architecture/flows/external-to-trusted.dark.svg)
+- Stable infrastructure, replaceable intelligence (tested, not deployed): [light](/architecture/flows/stable-driver.svg) · [dark](/architecture/flows/stable-driver.dark.svg)
 - Runtime architecture of an instance: [light](/architecture/diagrams/runtime.svg) · [dark](/architecture/diagrams/runtime.dark.svg)
 - Access and privacy boundaries: [light](/architecture/diagrams/access.svg) · [dark](/architecture/diagrams/access.dark.svg)
 - Record integrity: one writer: [light](/architecture/diagrams/records.svg) · [dark](/architecture/diagrams/records.dark.svg)

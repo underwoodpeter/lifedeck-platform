@@ -26,9 +26,11 @@ Personal data records what happened. Personal knowledge adds context and meaning
 
 A credit card statement can accurately record a payment but cannot necessarily establish whose expense it was, why it was made or whether it consumed the owner's own funds. The answer may require a receipt, an earlier transaction, a relationship or something only the individual knows.
 
+LifeDeck does not merely store personal intelligence. It governs how external information becomes trusted personal knowledge while preserving the owner's authority: [see how](/architecture/input-processing/).
+
 LifeDeck is an exploration of how that understanding can be preserved, corrected and reused independently of any particular AI model. A document is not a conclusion, an inference is not a confirmed fact, and permission to act is not permission to learn a new rule.
 
-Read [Why Accurate Personal Data Is Not Enough](/articles/why-accurate-personal-data-is-not-enough/) and the [financial reconciliation showcase](/showcases/financial-reconciliation/).
+Read [Why AI Should Not Be the First Reader of Your Personal Data](/articles/why-ai-should-not-be-the-first-reader-of-your-personal-data/), [Why Accurate Personal Data Is Not Enough](/articles/why-accurate-personal-data-is-not-enough/) and the [financial reconciliation showcase](/showcases/financial-reconciliation/).
 
 ## What it is, and what it is not
 

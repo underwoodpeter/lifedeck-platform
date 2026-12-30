@@ -66,15 +66,15 @@ LifeDeck makes no bank payments or investment decisions here, and gives no tax a
 
 ## Status and limitations
 
-As of 28 December 2026:
+As of 30 December 2026:
 
 | Part | Status |
 |---|---|
 | Bills kept apart from the payments made against them; card fees counted once | Implemented, in the public preview v0.1.0 |
 | Statement completeness checks; identical purchases kept; repeat imports change nothing | Deployed, source not yet public; one card issuer's statements |
 | A statement balance never treated as a payment; a bill and its card charge counted once | Deployed, source not yet public |
-| Spending and cash-flow reports calculated from financial transactions first | Tested, not deployed |
-| Contents of recognized financial statements kept from AI models, in the separate mail companion | Deployed, source not yet public; supported layouts only ([limits](/security/#ai-and-automation)) |
+| Spending and cash-flow reports calculated from financial transactions first | Deployed, source not yet public; coverage incomplete |
+| Contents of recognized financial statements kept from AI models, in the separate mail companion | Deployed, source not yet public; supported layouts only ([limits](/security/#incoming-information)) |
 
 - **Coverage is incomplete.** Not every account is included. Some direct payments are inferred or estimated, and unresolved evidence waits for review.
 - **Matching isn't universally correct.** The checks establish that a statement was read completely, not that every purchase has the right purpose or category.
@@ -83,4 +83,4 @@ As of 28 December 2026:
 
 This is a case study of the architecture, not a financial service.
 
-**Related:** [Why Accurate Personal Data Is Not Enough](/articles/why-accurate-personal-data-is-not-enough/), [the finance model](/architecture/data/model/#finance), [the Evidence Firewall](/architecture/evidence-firewall/).
+**Related:** [Input processing](/architecture/input-processing/), [Why AI Should Not Be the First Reader of Your Personal Data](/articles/why-ai-should-not-be-the-first-reader-of-your-personal-data/), [Why Accurate Personal Data Is Not Enough](/articles/why-accurate-personal-data-is-not-enough/), [the finance model](/architecture/data/model/#finance), [the Evidence Firewall](/architecture/evidence-firewall/).

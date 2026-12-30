@@ -22,7 +22,7 @@ Each decision below records the choice, the alternatives considered, why the cho
 | [DD-10: Public code, private configuration](#dd-10-public-code-private-configuration) | Implemented |
 | [DD-11: Erasure that stays erased](#dd-11-erasure-that-stays-erased) | Experimental (synthetic data only) |
 | [DD-12: Companions with their own boundaries](#dd-12-companions-with-their-own-boundaries) | Implemented |
-| [DD-13: Reconcile economic events, not documents](#dd-13-reconcile-economic-events-not-documents) | Partly implemented; reporting tested, not deployed |
+| [DD-13: Reconcile economic events, not documents](#dd-13-reconcile-economic-events-not-documents) | Partly implemented; reporting deployed, source not yet public |
 
 ## DD-01: One owner, one account
 
@@ -185,5 +185,5 @@ Each decision below records the choice, the alternatives considered, why the cho
   - account coverage has to be tracked;
   - the owner is sometimes asked to review;
   - completeness checks don't establish every category or purpose.
-- **Status:** partly implemented. Bills kept apart from payments are in the public preview. Statement checks and counting a card-paid bill once are deployed in the owner's instance, source not yet public. Reports calculated from transactions first are tested, not deployed.
+- **Status:** partly implemented. Bills kept apart from payments are in the public preview. Statement checks and counting a card-paid bill once are deployed in the owner's instance, source not yet public. So, since 29 December 2026, are reports calculated from transactions first; their account coverage is incomplete.
 - **In depth:** [the finance model](/architecture/data/model/#finance) and the [financial reconciliation showcase](/showcases/financial-reconciliation/).

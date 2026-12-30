@@ -55,3 +55,4 @@ Confirmed context is reused within its scope, and conflicting new evidence goes 
 **Related:**
 - **Design decisions:** [the Evidence Firewall](/architecture/decisions/#dd-05-the-evidence-firewall), [proposals, not actions](/architecture/decisions/#dd-04-proposals-not-actions), [automation earns trust in shadow](/architecture/decisions/#dd-06-automation-earns-trust-in-shadow).
 - **The full flow:** [decisions, learning and automation](/architecture/intelligence/).
+- **Before a decision:** [how external information becomes a proposal](/architecture/input-processing/).
